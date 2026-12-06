@@ -1,0 +1,228 @@
+// Paper Vault core: 2-of-3 P2WSH sortedmulti from three BIP39 keys.
+// Standard formats only (BIP39, BIP32, BIP48 script type 2, output descriptors),
+// so any descriptor wallet can recover a vault without this code.
+
+import { entropyToMnemonic, mnemonicToSeedSync, validateMnemonic } from '@scure/bip39';
+import { wordlist } from '@scure/bip39/wordlists/english.js';
+import { HDKey } from '@scure/bip32';
+import * as btc from '@scure/btc-signer';
+import { sha256 } from '@noble/hashes/sha2.js';
+import { bytesToHex, hexToBytes, utf8ToBytes, concatBytes, randomBytes } from '@noble/hashes/utils.js';
+
+const H = 0x80000000;
+
+export const NETWORKS = {
+  mainnet: { btc: btc.NETWORK, coin: 0, versions: { private: 0x0488ade4, public: 0x0488b21e } },
+  testnet: { btc: btc.TEST_NETWORK, coin: 1, versions: { private: 0x04358394, public: 0x043587cf } },
+  regtest: {
+    btc: { bech32: 'bcrt', pubKeyHash: 0x6f, scriptHash: 0xc4, wif: 0xef },
+    coin: 1,
+    versions: { private: 0x04358394, public: 0x043587cf },
+  },
+};
+
+// ---------- key creation ----------
+
+// Mix the machine's CSPRNG with the user's dice rolls (a string of 1-6).
+// Either source alone is enough for 128 bits; mixing means a broken one is rescued by the other.
+export function mixedEntropy(diceRolls = '', machine = randomBytes(16)) {
+  if (!/^[1-6]*$/.test(diceRolls)) throw new Error('dice rolls must be digits 1-6');
+  return sha256(concatBytes(machine, utf8ToBytes('paper-vault/dice/v1:' + diceRolls))).slice(0, 16);
+}
+
+export function newMnemonic(diceRolls = '', machine) {
+  return entropyToMnemonic(mixedEntropy(diceRolls, machine), wordlist);
+}
+
+// ---------- keys -> wallet map ----------
+
+function accountPath(net) {
+  return [48 + H, net.coin + H, 0 + H, 2 + H];
+}
+
+function fpHex(n) {
+  return n.toString(16).padStart(8, '0');
+}
+
+// One key = mnemonic + its own passphrase.
+export function keyFromMnemonic(mnemonic, passphrase, network = 'mainnet') {
+  if (!validateMnemonic(mnemonic, wordlist)) throw new Error('not a valid 12-word key');
+  const net = NETWORKS[network];
+  const master = HDKey.fromMasterSeed(mnemonicToSeedSync(mnemonic, passphrase), net.versions);
+  const account = master.derive(`m/48'/${net.coin}'/0'/2'`);
+  return {
+    master,
+    fingerprint: master.fingerprint,
+    origin: `${fpHex(master.fingerprint)}/48h/${net.coin}h/0h/2h`,
+    xpub: account.publicExtendedKey,
+    account: HDKey.fromExtendedKey(account.publicExtendedKey, net.versions),
+  };
+}
+
+// The wallet map: a standard descriptor with checksum (receive branch).
+export function walletMap(keys) {
+  if (keys.length !== 3) throw new Error('need exactly 3 keys');
+  const parts = keys.map((k) => `[${k.origin}]${k.xpub}/0/*`).join(',');
+  return descsumCreate(`wsh(sortedmulti(2,${parts}))`);
+}
+
+// Printed on every item so the kit visibly belongs together.
+export function walletFingerprint(map) {
+  return bytesToHex(sha256(utf8ToBytes(map))).slice(0, 8).toUpperCase();
+}
+
+const MAP_RE = /^wsh\(sortedmulti\(2,(.+)\)\)#([a-z0-9]{8})$/;
+const KEY_RE = /^\[([0-9a-f]{8})\/48h\/(\d)h\/0h\/2h\]([1-9A-HJ-NP-Za-km-z]+)\/0\/\*$/;
+
+export function parseWalletMap(map, network = 'mainnet') {
+  const m = MAP_RE.exec(map);
+  if (!m) throw new Error('not a Paper Vault wallet map');
+  if (descsumCreate(map.slice(0, map.indexOf('#'))) !== map) throw new Error('wallet map checksum is wrong');
+  const net = NETWORKS[network];
+  const cosigners = m[1].split(',').map((s) => {
+    const k = KEY_RE.exec(s);
+    if (!k) throw new Error('unexpected key in wallet map');
+    if (Number(k[2]) !== net.coin) throw new Error('wallet map is for another network');
+    return { fingerprint: parseInt(k[1], 16), account: HDKey.fromExtendedKey(k[3], net.versions) };
+  });
+  if (cosigners.length !== 3) throw new Error('wallet map must hold 3 keys');
+  return { cosigners, network };
+}
+
+// ---------- addresses ----------
+
+function payment(parsed, index) {
+  const net = NETWORKS[parsed.network];
+  const legs = parsed.cosigners.map((c) => ({
+    pubkey: c.account.deriveChild(0).deriveChild(index).publicKey,
+    fingerprint: c.fingerprint,
+    path: [...accountPath(net), 0, index],
+  }));
+  const sorted = [...legs].sort((a, b) => Buffer.compare(Buffer.from(a.pubkey), Buffer.from(b.pubkey)));
+  const p = btc.p2wsh(btc.p2ms(2, sorted.map((l) => l.pubkey)), net.btc);
+  return { ...p, legs: sorted };
+}
+
+export function addresses(map, network, from, count) {
+  const parsed = parseWalletMap(map, network);
+  const out = [];
+  for (let i = from; i < from + count; i++) out.push({ index: i, address: payment(parsed, i).address });
+  return out;
+}
+
+// ---------- sweep ----------
+
+// vbytes for a 2-of-3 P2WSH input (~104.5, rounded up for 73-byte signatures) and a single output; conservative.
+export function sweepVsize(nInputs, destIsP2wsh = true) {
+  return Math.ceil(10.5 + 106 * nInputs + (destIsP2wsh ? 43 : 31));
+}
+
+// Step 1 (online, no keys): every funded vault coin -> ONE output to the user's own wallet.
+// utxos: [{ txid, vout, amount (sats, bigint|number), index (address index) }]
+export function buildSweep(map, network, utxos, destination, feeRate) {
+  if (!utxos.length) throw new Error('nothing to sweep');
+  const parsed = parseWalletMap(map, network);
+  const net = NETWORKS[network];
+  const tx = new btc.Transaction();
+  let total = 0n;
+  for (const u of utxos) {
+    const p = payment(parsed, u.index);
+    const amount = BigInt(u.amount);
+    total += amount;
+    tx.addInput({
+      txid: u.txid,
+      index: u.vout,
+      witnessUtxo: { script: p.script, amount },
+      witnessScript: p.witnessScript,
+      bip32Derivation: p.legs.map((l) => [l.pubkey, { fingerprint: l.fingerprint, path: l.path }]),
+    });
+  }
+  const destScript = btc.OutScript.encode(btc.Address(net.btc).decode(destination));
+  const fee = BigInt(Math.ceil(sweepVsize(utxos.length, destScript.length === 34) * feeRate));
+  if (total - fee < 546n) throw new Error('balance too small to sweep at this fee rate');
+  tx.addOutputAddress(destination, total - fee, net.btc);
+  return { psbt: tx.toPSBT(), total, fee, amount: total - fee };
+}
+
+// What the offline signer shows before signing: one destination, amount, fee.
+export function describeSweep(psbt, network) {
+  const tx = btc.Transaction.fromPSBT(psbt);
+  if (tx.outputsLength !== 1) throw new Error('a sweep must have exactly one output');
+  const net = NETWORKS[network];
+  let total = 0n;
+  for (let i = 0; i < tx.inputsLength; i++) total += tx.getInput(i).witnessUtxo.amount;
+  const out = tx.getOutput(0);
+  return {
+    inputs: tx.inputsLength,
+    destination: btc.Address(net.btc).encode(btc.OutScript.decode(out.script)),
+    amount: out.amount,
+    fee: total - out.amount,
+  };
+}
+
+// Step 2 (offline): one key card signs every input it belongs to.
+export function signSweep(psbt, key, map, network) {
+  const parsed = parseWalletMap(map, network);
+  if (!parsed.cosigners.some((c) => c.fingerprint === key.fingerprint && c.account.publicExtendedKey === key.xpub)) {
+    throw new Error('this key (or its passphrase) does not belong to this vault');
+  }
+  describeSweep(psbt, network); // refuses anything that is not a single-output sweep
+  const tx = btc.Transaction.fromPSBT(psbt);
+  let signed = 0;
+  for (let i = 0; i < tx.inputsLength; i++) {
+    const leg = (tx.getInput(i).bip32Derivation || []).find(([, d]) => d.fingerprint === key.fingerprint);
+    if (!leg) continue;
+    const child = key.master.derive(leg[1].path.map((n) => (n >= H ? `${n - H}'` : `${n}`)).reduce((a, s) => `${a}/${s}`, 'm'));
+    if (bytesToHex(child.publicKey) !== bytesToHex(leg[0])) throw new Error('key mismatch on input ' + i);
+    if (tx.signIdx(child.privateKey, i)) signed++;
+  }
+  if (!signed) throw new Error('this key signed nothing');
+  return tx.toPSBT();
+}
+
+// Step 2b: once two keys have signed, produce the raw transaction to broadcast.
+export function finalizeSweep(psbt) {
+  const tx = btc.Transaction.fromPSBT(psbt);
+  tx.finalize();
+  return tx.hex;
+}
+
+// ---------- descriptor checksum (BIP 380) ----------
+
+const INPUT_CHARSET =
+  "0123456789()[],'/*abcdefgh@:$%{}IJKLMNOPQRSTUVWXYZ&+-.;<=>?!^_|~ijklmnopqrstuvwxyzABCDEFGH`#\"\\ ";
+const CHECKSUM_CHARSET = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l';
+const GEN = [0xf5dee51989n, 0xa9fdca3312n, 0x1bab10e32dn, 0x3706b1677an, 0x644d626ffdn];
+
+function polymod(symbols) {
+  let chk = 1n;
+  for (const v of symbols) {
+    const top = chk >> 35n;
+    chk = ((chk & 0x7ffffffffn) << 5n) ^ BigInt(v);
+    for (let i = 0; i < 5; i++) if ((top >> BigInt(i)) & 1n) chk ^= GEN[i];
+  }
+  return chk;
+}
+
+export function descsumCreate(s) {
+  const symbols = [];
+  let groups = [];
+  for (const c of s) {
+    const v = INPUT_CHARSET.indexOf(c);
+    if (v < 0) throw new Error('invalid descriptor character');
+    symbols.push(v & 31);
+    groups.push(v >> 5);
+    if (groups.length === 3) {
+      symbols.push(groups[0] * 9 + groups[1] * 3 + groups[2]);
+      groups = [];
+    }
+  }
+  if (groups.length === 1) symbols.push(groups[0]);
+  if (groups.length === 2) symbols.push(groups[0] * 3 + groups[1]);
+  const chk = polymod([...symbols, 0, 0, 0, 0, 0, 0, 0, 0]) ^ 1n;
+  let out = '';
+  for (let i = 0; i < 8; i++) out += CHECKSUM_CHARSET[Number((chk >> BigInt(5 * (7 - i))) & 31n)];
+  return `${s}#${out}`;
+}
+
+export { bytesToHex, hexToBytes };
