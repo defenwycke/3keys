@@ -194,6 +194,7 @@ const VIEWS = {
           <tr><td>From</td><td>${i.inputs} deposit${i.inputs === 1 ? '' : 's'}, ${btc(i.total)} BTC</td></tr>
           <tr><td>Fee</td><td>${btc(i.fee)} BTC (${(Number(i.fee) / V.sweepVsize(i.inputs)).toFixed(1)} sat/vB)</td></tr>
           <tr><td><b>Arrives</b></td><td><b>${btc(i.amount)} BTC</b></td></tr>
+          <tr><td>Valid from</td><td>block ${(i.lockTime + 1).toLocaleString('en')}${i.rbf ? ' · fee can be raised later' : ''}</td></tr>
         </table>
         ${w.feeWarn ? `<p class="bad">${esc(w.feeWarn)}</p>` : ''}
       </div>`;
@@ -219,6 +220,7 @@ const VIEWS = {
     return head + `<div class="panel">
       <h2>Signed by keys ${w.signedBy.join(' and ')}</h2>
       <p>Take this to the online helper: <b>Broadcast</b>. It holds no secrets, and it can only send to the address above.</p>
+      <p class="muted">If it does not confirm because fees rose, the helper's <b>Raise fee</b> makes a new sweep code from the same one. Sign that here with any 2 cards: it replaces this one.</p>
       ${w.hex.length <= 1800 ? `<div style="max-width:340px">${qr(w.hex.toUpperCase(), 'low')}</div>` : ''}
       <textarea id="hex" class="mono" readonly style="min-height:120px">${esc(w.hex)}</textarea>
       <div class="row"><button data-act="copyHex">Copy</button><button class="ghost" data-act="saveHex">Save as file</button><button class="ghost" data-act="home">Done</button></div>
@@ -456,12 +458,17 @@ const ACT = {
     if (req.network !== S.net) throw new Error(`This sweep code is for ${NET_LABEL[req.network]}. Choose that network on the home screen.`);
     if (req.wallet !== V.walletFingerprint(map)) throw new Error('This sweep code was made for a different wallet map.');
     // Rebuild the whole transaction from our own wallet map: the code only names coins, amount and destination.
-    const built = V.buildSweep(map, S.net, req.utxos, req.destination, { fee: req.fee });
+    const built = V.buildSweep(map, S.net, req.utxos, req.destination, { fee: req.fee, lockTime: req.lockTime });
     const info = V.describeSweep(built.psbt, S.net);
     const rate = Number(info.fee) / V.sweepVsize(info.inputs);
     let feeWarn = '';
     if (Number(info.fee) * 20 > Number(info.total)) feeWarn = 'The fee is more than 5% of the vault. Make sure that is what you want.';
     if (rate > 500) feeWarn = `The fee rate is very high (${rate.toFixed(0)} sat/vB). Make a new sweep code with a lower fee unless you are sure.`;
+    // This device's clock gives a rough block height (block 840,000 on 20.04.2024, ~10 min a block).
+    // A lock far above it would only delay the sweep, but it is worth a second look.
+    if (S.net === 'mainnet' && info.lockTime > 840000 + (Date.now() / 1000 - 1713571767) / 600 + 10000) {
+      feeWarn += ` This sweep cannot be mined before block ${info.lockTime.toLocaleString('en')}, which looks far in the future. Make a new sweep code unless you are sure.`;
+    }
     S.map = map;
     S.sw = { step: 'review', map, psbt: built.psbt, info, feeWarn, signedBy: [] };
     render();

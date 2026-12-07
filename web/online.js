@@ -23,10 +23,11 @@ function render() {
   <div class="bar"><span class="brand">PAPER VAULT · ONLINE HELPER</span><span class="status on">NEVER TYPE KEY WORDS HERE</span></div>
   <p class="muted">This page only reads the public blockchain. Your key cards are used in the offline page, never here.</p>
   <div class="row"><button class="${S.tab === 'prepare' ? '' : 'ghost'}" data-act="tab" data-tab="prepare">1 · Prepare sweep</button>
-  <button class="${S.tab === 'broadcast' ? '' : 'ghost'}" data-act="tab" data-tab="broadcast">3 · Broadcast</button></div>
+  <button class="${S.tab === 'broadcast' ? '' : 'ghost'}" data-act="tab" data-tab="broadcast">3 · Broadcast</button>
+  <button class="${S.tab === 'bump' ? '' : 'ghost'}" data-act="tab" data-tab="bump">Raise fee</button></div>
   ${S.err ? `<div class="panel warn"><span class="bad">${esc(S.err)}</span></div>` : ''}
   ${S.busy ? `<div class="panel"><b>${esc(S.busy)}</b></div>` : ''}
-  ${S.tab === 'prepare' ? prepare() : broadcast()}`;
+  ${S.tab === 'prepare' ? prepare() : S.tab === 'bump' ? bump() : broadcast()}`;
   S.err = '';
 }
 
@@ -78,8 +79,28 @@ function broadcast() {
     <label for="hex">Signed sweep (from the offline page)</label>
     <textarea id="hex" class="mono" style="min-height:120px"></textarea>
     <div class="row"><button data-act="send">Broadcast</button></div>
-    ${S.txid ? `<p class="ok">Sent. Transaction id:</p><p class="mono addr">${esc(S.txid)}</p><p>Once it confirms, run <b>Find deposits</b> again: it must show nothing left. Then the vault is retired: write "Swept on" on your map sheet.</p>` : ''}
+    ${S.txid ? `<p class="ok">Sent. Transaction id:</p><p class="mono addr">${esc(S.txid)}</p><p>Once it confirms, run <b>Find deposits</b> again: it must show nothing left. Then the vault is retired: write "Swept on" on your map sheet. If it stays unconfirmed because fees rose, use <b>Raise fee</b>.</p>` : ''}
   </div>`;
+}
+
+function bump() {
+  const b = S.bumped;
+  return `<div class="panel">
+    <h2>Raise the fee of a stuck sweep</h2>
+    <p class="muted">Paste the sweep code the stuck sweep was signed from. The new code spends the same deposits to the same address with a higher fee; once signed and broadcast, it replaces the stuck one.</p>
+    <label for="oldcode">Earlier sweep code</label>
+    <textarea id="oldcode" class="mono" style="min-height:100px">${esc(S.oldCode || S.code)}</textarea>
+    <label for="bumpfee">New fee rate (sat/vB)</label>
+    <input id="bumpfee" type="number" min="1" step="0.1" value="${S.bumpRate ?? ''}">
+    <div class="row"><button data-act="bump">Make new sweep code</button></div>
+  </div>
+  ${b ? `<div class="panel">
+    <h2>New sweep code</h2>
+    <p>Fee ${btcAmt(b.oldFee)} → <b>${btcAmt(b.fee)} BTC</b> (${(Number(b.fee) / b.vsize).toFixed(1)} sat/vB). Sign it on the offline page with any 2 cards, then broadcast it.</p>
+    ${b.code.length <= 1100 ? `<div style="max-width:320px">${encodeQR(b.code, 'svg', { ecc: 'low' })}</div>` : ''}
+    <textarea id="bumpcode" class="mono" readonly style="min-height:120px">${esc(b.code)}</textarea>
+    <div class="row"><button data-act="copy" data-src="bumpcode">Copy</button><button class="ghost" data-act="download" data-src="bumpcode" data-name="sweep-code-raised-fee.txt">Save as file</button></div>
+  </div>` : ''}`;
 }
 
 function readServer() {
@@ -119,7 +140,14 @@ async function findDeposits() {
     const est = await getJSON('/fee-estimates');
     feeRate = Math.max(1, Math.ceil((est['6'] ?? est['3'] ?? est['1'] ?? 2) * 10) / 10);
   } catch { feeRate = 2; }
-  return { utxos, total: utxos.reduce((t, u) => t + u.amount, 0n), wallet: V.walletFingerprint(map), scanned: from, feeRate };
+  // Anti-fee-sniping: lock the sweep to the current height, as Bitcoin Core does.
+  let lockTime = 0;
+  try {
+    const r = await fetch(S.server + '/blocks/tip/height');
+    const h = Number((await r.text()).trim());
+    if (r.ok && Number.isInteger(h) && h > 0 && h <= V.MAX_LOCK_HEIGHT) lockTime = h;
+  } catch { /* no lock: still valid, just without the anti-sniping hint */ }
+  return { utxos, total: utxos.reduce((t, u) => t + u.amount, 0n), wallet: V.walletFingerprint(map), scanned: from, feeRate, lockTime };
 }
 
 const ACT = {
@@ -147,9 +175,18 @@ const ACT = {
     if (!(rate >= 1)) { S.err = 'Fee rate must be at least 1 sat/vB.'; return render(); }
     S.feeRate = rate;
     try {
-      const built = V.buildSweep(S.map, S.net, f.utxos, S.dest, { feeRate: rate });
-      S.code = V.encodeSweepCode({ network: S.net, wallet: f.wallet, destination: S.dest, fee: built.fee, utxos: f.utxos });
+      const built = V.buildSweep(S.map, S.net, f.utxos, S.dest, { feeRate: rate, lockTime: f.lockTime });
+      S.code = V.encodeSweepCode({ network: S.net, wallet: f.wallet, destination: S.dest, fee: built.fee, lockTime: f.lockTime, utxos: f.utxos });
     } catch (e) { S.err = /address|Address|bech32|checksum|prefix/i.test(e.message) ? 'That address is not valid for ' + NET_LABEL[S.net] + '.' : e.message; }
+    render();
+  },
+  bump: () => {
+    S.oldCode = val('oldcode').trim();
+    const rate = Number(val('bumpfee'));
+    S.bumped = null;
+    if (!(rate >= 1)) { S.err = 'Fee rate must be at least 1 sat/vB.'; return render(); }
+    S.bumpRate = rate;
+    try { S.bumped = V.bumpSweepCode(S.oldCode, rate); } catch (e) { S.err = e.message; }
     render();
   },
   copy: async (el) => {

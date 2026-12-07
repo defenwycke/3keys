@@ -39,7 +39,17 @@ All key handling happens in the **offline** single HTML file (network blocked by
    2. *Sign* (offline): scan PSBT, enter 2 cards + passphrases, show destination + amount + fee, sign, signed transaction as QR.
    3. *Broadcast* (online), then *Find deposits* again: it must show nothing left.
 
-   The sweep code (`PVSWEEP1;net=…;wallet=…;to=…;fee=…;in=txid:vout:sats:index,…`, ~330 chars for 3 deposits) carries
+   4. *Raise fee* (if stuck): the helper turns the earlier sweep code into a new one with the same deposits,
+      destination and lock and a higher fee (at least old fee + 1 sat/vB); any 2 cards sign it and it replaces the stuck one.
+
+   Every sweep signals replace-by-fee (sequence `0xfffffffd`) and sets nLockTime to the current block height
+   (anti-fee-sniping, as Bitcoin Core does). RBF is not a theft risk here: a replacement needs 2 key cards' signatures,
+   and RBF-sniping bots only win against weak keys (puzzle keys, brainwallets) whose private key can be found from the
+   revealed public key. Nodes accept replacements regardless of the signal since Core 28 (full RBF), so turning it off
+   would protect nothing and would only remove the fee bump. A lock height far above the device clock's estimate is
+   flagged; a wrong lock can only delay a sweep, never redirect it.
+
+   The sweep code (`PVSWEEP1;net=…;wallet=…;to=…;fee=…;lock=…;in=txid:vout:sats:index,…`, ~340 chars for 3 deposits) carries
    no scripts or keys: the offline page rebuilds the whole transaction from its own wallet map. A lying helper can
    (a) give a wrong destination: caught by checking it on the user's own wallet screen; (b) lie about an amount or
    index: the signature commits to both, so the transaction is invalid, money cannot move; (c) leave a deposit out:
@@ -56,6 +66,8 @@ All key handling happens in the **offline** single HTML file (network blocked by
 | Passphrase forgotten | sealed letter, 4th location |
 | Author disappears | standard descriptor, recover in Sparrow / Core |
 | Copy mistakes | word confirmation, 3-pair recovery check |
+| Sweep stuck as fees rise | RBF signalled; Raise fee re-signs with 2 cards |
+| Fee sniping (miner reorg for fees) | nLockTime = current height |
 
 Not defended: a user who types words into another site or reads them to a scammer.
 
@@ -71,7 +83,9 @@ printed addresses match, and the printed QR codes scan back to the wallet map / 
 
 `test/sweep-ui.mjs` runs the whole sweep through both built pages against Core regtest (helper's Esplora calls answered
 from Core): deposits incl. batch 2 found, address check enforced, wrong passphrase and repeated card refused,
-signed offline, broadcast, mined, vault empty, offline page made zero network requests.
+signed offline, RBF + lock height set, broadcast at 1 sat/vB and left stuck, fee raised from the same code,
+re-signed with another key pair, replacement accepted by Core (stuck one evicted), mined at the raised fee,
+vault empty, offline page made zero network requests.
 
 Not built yet: camera QR scanning, dice-only mode
 with an independent check, Sparrow cross-check of the recovery guide, reproducible-build + signed release.

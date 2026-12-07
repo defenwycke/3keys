@@ -122,13 +122,20 @@ export function sweepVsize(nInputs, destIsP2wsh = true) {
   return Math.ceil(10.5 + 106 * nInputs + (destIsP2wsh ? 43 : 31));
 }
 
+// Every input signals replace-by-fee (BIP125), so a stuck sweep can be re-signed with a higher fee.
+// Only holders of 2 key cards can make a replacement, so RBF gives no one else a way in.
+export const SWEEP_SEQUENCE = 0xfffffffd;
+// nLockTime is a block height (anti-fee-sniping, as Bitcoin Core does): the sweep is valid from block lockTime + 1.
+export const MAX_LOCK_HEIGHT = 499999999;
+
 // Step 1 (online, no keys): every funded vault coin -> ONE output to the user's own wallet.
 // utxos: [{ txid, vout, amount (sats, bigint|number), index (address index) }]
-export function buildSweep(map, network, utxos, destination, { feeRate, fee: fixedFee } = {}) {
+export function buildSweep(map, network, utxos, destination, { feeRate, fee: fixedFee, lockTime = 0 } = {}) {
   if (!utxos.length) throw new Error('nothing to sweep');
+  if (!Number.isInteger(lockTime) || lockTime < 0 || lockTime > MAX_LOCK_HEIGHT) throw new Error('lock must be a block height');
   const parsed = parseWalletMap(map, network);
   const net = NETWORKS[network];
-  const tx = new btc.Transaction();
+  const tx = new btc.Transaction({ lockTime });
   let total = 0n;
   for (const u of utxos) {
     const p = payment(parsed, u.index);
@@ -137,6 +144,7 @@ export function buildSweep(map, network, utxos, destination, { feeRate, fee: fix
     tx.addInput({
       txid: u.txid,
       index: u.vout,
+      sequence: SWEEP_SEQUENCE,
       witnessUtxo: { script: p.script, amount },
       witnessScript: p.witnessScript,
       bip32Derivation: p.legs.map((l) => [l.pubkey, { fingerprint: l.fingerprint, path: l.path }]),
@@ -148,17 +156,33 @@ export function buildSweep(map, network, utxos, destination, { feeRate, fee: fix
     : BigInt(Math.ceil(sweepVsize(utxos.length, destScript.length === 34) * feeRate));
   if (total - fee < 546n) throw new Error('balance too small to sweep at this fee rate');
   tx.addOutputAddress(destination, total - fee, net.btc);
-  return { psbt: tx.toPSBT(), total, fee, amount: total - fee };
+  return { psbt: tx.toPSBT(), total, fee, amount: total - fee, lockTime };
 }
 
 // ---------- sweep code: the short text the online page hands to the offline signer ----------
-// PVSWEEP1;net=<network>;wallet=<fingerprint>;to=<address>;fee=<sats>;in=<txid>:<vout>:<sats>:<index>,...
+// PVSWEEP1;net=<network>;wallet=<fingerprint>;to=<address>;fee=<sats>;lock=<height>;in=<txid>:<vout>:<sats>:<index>,...
 // The signer rebuilds the full transaction from ITS OWN wallet map, so the code carries no scripts or keys.
 // A lie about an amount or index makes the signature invalid (segwit signs both), it cannot redirect money.
+// A lie about the lock height can only delay the sweep; 2 cards can sign a new one at any time.
 
-export function encodeSweepCode({ network, wallet, destination, fee, utxos }) {
+export function encodeSweepCode({ network, wallet, destination, fee, lockTime = 0, utxos }) {
   const ins = utxos.map((u) => `${u.txid}:${u.vout}:${BigInt(u.amount)}:${u.index}`).join(',');
-  return `PVSWEEP1;net=${network};wallet=${wallet};to=${destination};fee=${BigInt(fee)};in=${ins}`;
+  return `PVSWEEP1;net=${network};wallet=${wallet};to=${destination};fee=${BigInt(fee)};lock=${lockTime};in=${ins}`;
+}
+
+// Raise the fee of a sweep that is stuck: same coins, same destination, same lock, higher fee.
+// The new fee pays the old fee plus at least 1 sat/vB more (BIP125 replacement rules).
+export function bumpSweepCode(text, feeRate) {
+  const r = decodeSweepCode(text);
+  const net = NETWORKS[r.network];
+  const destLen = btc.OutScript.encode(btc.Address(net.btc).decode(r.destination)).length;
+  const vsize = sweepVsize(r.utxos.length, destLen === 34);
+  let fee = BigInt(Math.ceil(vsize * feeRate));
+  const floor = r.fee + BigInt(vsize);
+  if (fee < floor) fee = floor;
+  const total = r.utxos.reduce((t, u) => t + u.amount, 0n);
+  if (total - fee < 546n) throw new Error('balance too small for this fee');
+  return { code: encodeSweepCode({ ...r, fee }), oldFee: r.fee, fee, vsize };
 }
 
 export function decodeSweepCode(text) {
@@ -169,6 +193,8 @@ export function decodeSweepCode(text) {
   if (!NETWORKS[f.net]) throw new Error('sweep code: unknown network');
   if (!/^[0-9A-F]{8}$/.test(f.wallet || '')) throw new Error('sweep code: bad wallet fingerprint');
   if (!/^\d+$/.test(f.fee || '')) throw new Error('sweep code: bad fee');
+  const lockTime = f.lock === undefined ? 0 : /^\d{1,9}$/.test(f.lock) ? Number(f.lock) : -1;
+  if (lockTime < 0 || lockTime > MAX_LOCK_HEIGHT) throw new Error('sweep code: bad lock height');
   const utxos = (f.in || '').split(',').filter(Boolean).map((s) => {
     const m = /^([0-9a-f]{64}):(\d+):(\d+):(\d+)$/.exec(s);
     if (!m) throw new Error('sweep code: bad input');
@@ -177,7 +203,7 @@ export function decodeSweepCode(text) {
   if (!utxos.length) throw new Error('sweep code: nothing to sweep');
   if (new Set(utxos.map((u) => u.txid + ':' + u.vout)).size !== utxos.length) throw new Error('sweep code: repeated input');
   btc.Address(NETWORKS[f.net].btc).decode(f.to); // throws on a bad or wrong-network address
-  return { network: f.net, wallet: f.wallet, destination: f.to, fee: BigInt(f.fee), utxos };
+  return { network: f.net, wallet: f.wallet, destination: f.to, fee: BigInt(f.fee), lockTime, utxos };
 }
 
 // What the offline signer shows before signing: one destination, amount, fee.
@@ -186,10 +212,17 @@ export function describeSweep(psbt, network) {
   if (tx.outputsLength !== 1) throw new Error('a sweep must have exactly one output');
   const net = NETWORKS[network];
   let total = 0n;
-  for (let i = 0; i < tx.inputsLength; i++) total += tx.getInput(i).witnessUtxo.amount;
+  let rbf = true;
+  for (let i = 0; i < tx.inputsLength; i++) {
+    const inp = tx.getInput(i);
+    total += inp.witnessUtxo.amount;
+    if (!(inp.sequence < 0xfffffffe)) rbf = false;
+  }
   const out = tx.getOutput(0);
   return {
     inputs: tx.inputsLength,
+    lockTime: tx.lockTime,
+    rbf,
     total,
     destination: btc.Address(net.btc).encode(btc.OutScript.decode(out.script)),
     amount: out.amount,

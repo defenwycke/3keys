@@ -54,7 +54,10 @@ try {
     const url = new URL(route.request().url());
     const parts = url.pathname.split('/').filter(Boolean);
     const json = (o) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(o), headers: { 'access-control-allow-origin': '*' } });
-    if (parts[0] === 'fee-estimates') return json({ 6: 3 });
+    if (parts[0] === 'fee-estimates') return json({ 6: 1 });
+    if (parts[0] === 'blocks' && parts[1] === 'tip') {
+      return route.fulfill({ status: 200, contentType: 'text/plain', body: String(await rpc('getblockcount')), headers: { 'access-control-allow-origin': '*' } });
+    }
     if (parts[0] === 'tx' && route.request().method() === 'POST') {
       try { return route.fulfill({ status: 200, body: await rpc('sendrawtransaction', [route.request().postData()]), headers: { 'access-control-allow-origin': '*' } }); }
       catch (e) { return route.fulfill({ status: 400, body: e.message, headers: { 'access-control-allow-origin': '*' } }); }
@@ -77,7 +80,9 @@ try {
   await online.fill('#dest', dest);
   await online.click('[data-act=make]');
   const code = await online.inputValue('#code');
+  const height = await rpc('getblockcount');
   check('helper writes a sweep code', code.startsWith('PVSWEEP1;net=regtest'), `${code.length} chars`);
+  check('sweep code locks to the current height (anti-fee-sniping)', code.includes(`;lock=${height};`), `lock=${height}`);
 
   // ---- offline page: rebuild, review, sign with two cards
   const offline = await browser.newPage();
@@ -117,19 +122,58 @@ try {
   check('signed by keys 3 and 1', await offline.isVisible('text=Signed by keys 3 and 1'));
   const [accept] = await rpc('testmempoolaccept', [[hex]]);
   check('Core accepts the signed sweep', accept.allowed, accept['reject-reason'] || `vsize ${accept.vsize}`);
+  const dec = await rpc('decoderawtransaction', [hex]);
+  check('sweep signals RBF and carries the lock', dec.locktime === height && dec.vin.every((i) => i.sequence === 0xfffffffd),
+    `locktime ${dec.locktime}, sequence ${dec.vin[0].sequence.toString(16)}`);
+
+  // ---- online helper: broadcast the low-fee sweep, leave it unmined (stuck)
+  async function broadcast(h) {
+    const txid = (await rpc('decoderawtransaction', [h])).txid;
+    await online.click('[data-act=tab][data-tab=broadcast]');
+    await online.selectOption('#net', 'regtest');
+    await online.fill('#hex', h);
+    await online.click('[data-act=send]');
+    await online.waitForSelector(`text=${txid}`, { timeout: 15000 });
+    return txid;
+  }
+  const txid1 = await broadcast(hex);
+  check('stuck sweep is in the mempool', (await rpc('getrawmempool')).includes(txid1));
+
+  // ---- raise the fee: helper makes a new code from the old one, offline page signs it with keys 2 and 3
+  await online.click('[data-act=tab][data-tab=bump]');
+  check('Raise fee starts from the earlier sweep code', (await online.inputValue('#oldcode')) === code);
+  await online.fill('#bumpfee', '5');
+  await online.click('[data-act=bump]');
+  const code2 = await online.inputValue('#bumpcode');
+  const r1 = V.decodeSweepCode(code), r2 = V.decodeSweepCode(code2);
+  check('new code: same deposits, destination and lock, higher fee',
+    r2.destination === r1.destination && r2.lockTime === r1.lockTime && r2.fee > r1.fee &&
+    r2.utxos.map((u) => u.txid + u.vout).join() === r1.utxos.map((u) => u.txid + u.vout).join(), `fee ${r1.fee} → ${r2.fee} sats`);
+  await offline.reload();
+  await offline.selectOption('#net', 'regtest');
+  await offline.click('[data-act=startSweep]');
+  await offline.fill('#map', map);
+  await offline.fill('#code', code2);
+  await offline.click('[data-act=readSweep]');
+  await offline.check('#addrok');
+  await offline.click('[data-act=reviewOk]');
+  for (const c of [cards[1], cards[2]]) {
+    await offline.fill('#words', c.words);
+    await offline.fill('#pass', c.pass);
+    await offline.click('[data-act=signKey]');
+  }
+  check('raised-fee sweep signed by keys 2 and 3', await offline.isVisible('text=Signed by keys 2 and 3'));
+  const hex2 = await offline.inputValue('#hex');
+  const txid2 = await broadcast(hex2);
+  const pool = await rpc('getrawmempool');
+  check('replacement accepted: new sweep in, stuck one out', pool.includes(txid2) && !pool.includes(txid1));
   check('offline page made zero network requests', offlineRequests.length === 0, offlineRequests.join(' '));
   check('offline page: no errors', errors.length === 0, errors.join(' | '));
 
-  // ---- online helper: broadcast
-  await online.click('[data-act=tab][data-tab=broadcast]');
-  await online.selectOption('#net', 'regtest');
-  await online.fill('#hex', hex);
-  await online.click('[data-act=send]');
-  await online.waitForSelector('text=Sent. Transaction id', { timeout: 15000 });
   await rpc('generatetoaddress', [1, mineTo]);
   const got = await rpc('getreceivedbyaddress', [dest, 1], 'receiver');
   const fee = 102000000 - Math.round(got * 1e8);
-  check('broadcast, mined, money arrived', got > 1.019 && got < 1.02, `${got} BTC, fee ${fee} sats`);
+  check('mined, money arrived at the raised fee', fee === Number(r2.fee), `${got} BTC, fee ${fee} sats`);
   const left = await rpc('scantxoutset', ['start', [{ desc: map, range: 59 }]]);
   check('vault is empty', left.unspents.length === 0);
 } catch (e) {
