@@ -17,5 +17,6 @@ key pair, broadcast + mined).
 
 ```
 npm install
-BITCOIND=/path/to/bitcoind npm test
+npm run build          # dist/paper-vault.html, the one offline file, prints its sha256
+BITCOIND=/path/to/bitcoind npm test   # Core regtest proof + build + headless browser test
 ```

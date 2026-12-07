@@ -31,7 +31,7 @@ Any wallet that imports the descriptor and 2 seeds (+ passphrases) can sweep. Te
 All key handling happens in the **offline** single HTML file (network blocked by CSP `connect-src 'none'`).
 
 1. **Create** (offline). For each key: dice (~50 rolls of a d6) + `crypto.getRandomValues`, mixed by SHA-256 (either source alone is enough); optional dice-only mode, checkable in an independent BIP39 tool. Show 12 words → user copies by hand → confirm 3 random words → generate passphrase → confirm. Build the wallet map. Print receive cards batch 1 + key card QR stickers / templates.
-2. **Recovery check** (offline, before funding). For each pair (1+2, 2+3, 1+3): enter words + passphrases, rebuild, show fingerprint and addresses #1–20, must match the printed cards. Wrong passphrase is caught: the derived key must appear in the wallet map.
+2. **Recovery check** (offline, before funding). Enter each card's words + passphrase; the page proves it is Key n of this wallet map (a wrong passphrase gives a key that is not in the map, and is refused). Three proven cards ⇒ every pair can sign, so checking each card once is equivalent to checking all three pairs. The page shows the fingerprint and addresses #1–20 to compare with the printed cards.
 3. **Receive** (paper only). Next unticked card, tick it.
 4. **Refill** (offline, no secrets). Scan the wallet map, print the next 20, re-show address #1 to prove it is the same wallet.
 5. **Sweep** (the only exit, retires the vault).
@@ -53,8 +53,15 @@ All key handling happens in the **offline** single HTML file (network blocked by
 
 Not defended: a user who types words into another site or reads them to a scammer.
 
-## 5. Proof of concept status
+## 5. Status
 
 `npm test` runs `test/e2e.mjs` against a local Bitcoin Core regtest node:
 addresses from our code == Core `deriveaddresses`, descriptor checksum == Core `getdescriptorinfo`,
 and a sweep signed by each key pair is accepted and mined by Core.
+
+`test/ui.mjs` drives the built offline page (`npm run build` → `dist/paper-vault.html`) in headless Chromium:
+the page runs under its own CSP, `fetch` is blocked, zero network requests, Create → print → Check works,
+printed addresses match, and the printed QR codes scan back to the wallet map / address.
+
+Not built yet: Sweep screens (prepare online / sign offline / broadcast), camera QR scanning, dice-only mode
+with an independent check, Sparrow cross-check of the recovery guide, reproducible-build + signed release.

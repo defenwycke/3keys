@@ -40,6 +40,11 @@ function accountPath(net) {
   return [48 + H, net.coin + H, 0 + H, 2 + H];
 }
 
+function cmpBytes(a, b) {
+  for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] !== b[i]) return a[i] - b[i];
+  return a.length - b.length;
+}
+
 function fpHex(n) {
   return n.toString(16).padStart(8, '0');
 }
@@ -98,7 +103,7 @@ function payment(parsed, index) {
     fingerprint: c.fingerprint,
     path: [...accountPath(net), 0, index],
   }));
-  const sorted = [...legs].sort((a, b) => Buffer.compare(Buffer.from(a.pubkey), Buffer.from(b.pubkey)));
+  const sorted = [...legs].sort((a, b) => cmpBytes(a.pubkey, b.pubkey));
   const p = btc.p2wsh(btc.p2ms(2, sorted.map((l) => l.pubkey)), net.btc);
   return { ...p, legs: sorted };
 }
@@ -225,4 +230,26 @@ export function descsumCreate(s) {
   return `${s}#${out}`;
 }
 
-export { bytesToHex, hexToBytes };
+// A memorable passphrase: 4 random words from the BIP39 list (44 bits).
+export function newPassphrase(machine = randomBytes(8)) {
+  const out = [];
+  for (let i = 0; i < 4; i++) out.push(wordlist[((machine[2 * i] << 8) | machine[2 * i + 1]) & 2047]);
+  return out.join('-');
+}
+
+// Which cosigner of the wallet map is this key? 1-based position in the map, or 0.
+export function keyPosition(map, key, network) {
+  const parsed = parseWalletMap(map, network);
+  const i = parsed.cosigners.findIndex((c) => c.fingerprint === key.fingerprint && c.account.publicExtendedKey === key.xpub);
+  return i + 1;
+}
+
+export function normalizeWords(text) {
+  return text.toLowerCase().replace(/[^a-z\s]/g, ' ').trim().split(/\s+/).join(' ');
+}
+
+export function isValidMnemonic(m) {
+  return validateMnemonic(m, wordlist);
+}
+
+export { wordlist, bytesToHex, hexToBytes };

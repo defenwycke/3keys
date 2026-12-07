@@ -1,0 +1,427 @@
+// Paper Vault offline page. No network: the page's Content-Security-Policy blocks every connection.
+import * as V from '../src/vault.js';
+import encodeQR from 'qr';
+
+const NET_LABEL = { mainnet: 'Bitcoin', testnet: 'Testnet / Signet (practice)', regtest: 'Regtest (developers)' };
+const MIN_ROLLS = 50; // 50 rolls of a d6 ~ 129 bits
+
+const S = {
+  net: 'mainnet',
+  screen: 'home',
+  map: null, // wallet map of the vault made or loaded in this session
+  c: null, // create flow state
+  chk: null, // check flow state
+  err: '',
+};
+
+const app = document.getElementById('app');
+const printEl = document.getElementById('print');
+
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const val = (id) => (document.getElementById(id) || {}).value || '';
+const qr = (text, ecc = 'medium') => encodeQR(text, 'svg', { ecc });
+const group4 = (a) => a.match(/.{1,4}/g).join(' ');
+const pickThree = () => {
+  const all = [...Array(12).keys()];
+  const out = [];
+  while (out.length < 3) out.push(all.splice(crypto.getRandomValues(new Uint32Array(1))[0] % all.length, 1)[0]);
+  return out.sort((a, b) => a - b);
+};
+
+// ---------------- shell ----------------
+
+function shell(body) {
+  const online = navigator.onLine;
+  return `
+  <div class="bar">
+    <span class="brand">PAPER VAULT</span>
+    <span class="status ${online ? 'on' : 'off'}">${online ? 'ONLINE: turn on airplane mode' : 'OFFLINE'}</span>
+  </div>
+  ${S.net !== 'mainnet' ? `<p class="muted"><b>${esc(NET_LABEL[S.net])}</b>: practice coins only.</p>` : ''}
+  ${S.err ? `<div class="panel warn"><span class="bad">${esc(S.err)}</span></div>` : ''}
+  ${body}`;
+}
+
+function render() {
+  const view = VIEWS[S.screen] || VIEWS.home;
+  app.innerHTML = shell(view());
+  S.err = '';
+  const f = app.querySelector('[autofocus]');
+  if (f) f.focus();
+}
+
+function go(screen) {
+  S.screen = screen;
+  window.scrollTo(0, 0);
+  render();
+}
+
+// ---------------- views ----------------
+
+const VIEWS = {
+  home: () => `
+    <h1>A paper vault for your bitcoin</h1>
+    <p>Three key cards. Any two open the vault. Twenty receive cards to fill it. One way out: sweep everything to your own wallet.</p>
+    <div class="panel">
+      <b>Before you start</b>
+      <p class="muted">Save this page to your device, turn on airplane mode, and open it in a private window with no extensions. It never connects to the internet, and will warn you while you are online.</p>
+      <label for="net">Network</label>
+      <select id="net">${Object.keys(NET_LABEL).map((n) => `<option value="${n}" ${n === S.net ? 'selected' : ''}>${esc(NET_LABEL[n])}</option>`).join('')}</select>
+    </div>
+    <div class="menu">
+      <button data-act="startCreate">Create a new vault<small>Make 3 key cards and print your kit</small></button>
+      <button class="ghost" data-act="startCheck">Check my cards<small>Prove every card opens this vault, before you fund it</small></button>
+      <button class="ghost" data-act="startRefill">More receive cards<small>Print the next 20 from the wallet map. No keys needed</small></button>
+      <button class="ghost" disabled>Sweep<small>Coming next</small></button>
+    </div>`,
+
+  create: () => {
+    const c = S.c;
+    const n = c.k + 1;
+    const steps = ['dice', 'words', 'confirm', 'pass', 'passconfirm'];
+    const names = ['Dice', 'Write words', 'Confirm', 'Passphrase', 'Confirm'];
+    const bar = `<div class="steps">${[1, 2, 3].map((i) => `<span class="${i < n ? 'done' : i === n ? 'now' : ''}">Key ${i}</span>`).join('')}
+      <span style="border:none">·</span>
+      ${steps.map((s, i) => `<span class="${s === c.step ? 'now' : steps.indexOf(c.step) > i ? 'done' : ''}">${names[i]}</span>`).join('')}</div>`;
+    return `<h1>Key ${n} of 3</h1>${bar}<div class="panel">${CREATE[c.step]()}</div>`;
+  },
+
+  created: () => {
+    const fp = V.walletFingerprint(S.map);
+    return `
+    <h1>Your vault is ready</h1>
+    <div class="panel">
+      <p>Wallet fingerprint, printed on every card:</p>
+      <p class="fp mono">${fp}</p>
+      <p class="muted">The three keys exist only on your cards and in your passphrases now. This page has forgotten them.</p>
+    </div>
+    <div class="panel">
+      <h2>Next</h2>
+      <p>1. Print your kit. 2. Write the 12 words of each key onto its printed key card. 3. Check every card. 4. Only then send money to receive card #1.</p>
+      <div class="row"><button data-act="goPrint">Print the kit</button><button class="ghost" data-act="startCheck">Check my cards</button></div>
+    </div>`;
+  },
+
+  print: () => {
+    const fp = V.walletFingerprint(S.map);
+    return `
+    <h1>Print your kit</h1>
+    <p class="muted">Wallet <b class="mono">${fp}</b>. Nothing printed here is secret: the words are always handwritten.</p>
+    <div class="panel">
+      <div class="row" style="margin-top:0">
+        <button data-act="printDoc" data-doc="keys">Key cards (3)</button>
+        <button data-act="printDoc" data-doc="receive">Receive cards #1–20</button>
+        <button data-act="printDoc" data-doc="map">Map sheet</button>
+        <button data-act="printDoc" data-doc="guide">Recovery guide</button>
+      </div>
+      <div class="row"><button class="ghost" data-act="printDoc" data-doc="all">Print everything</button>
+      <button class="ghost" data-act="preview">Preview on screen</button></div>
+    </div>
+    <div class="row"><button class="ghost" data-act="startCheck">Check my cards</button><button class="ghost" data-act="home">Done</button></div>`;
+  },
+
+  check: () => {
+    const k = S.chk;
+    if (!k.parsed) {
+      return `<h1>Check my cards</h1>
+      <div class="panel">
+        <label for="map">Wallet map</label>
+        <textarea id="map" class="mono" placeholder="wsh(sortedmulti(2,…))#…" autofocus>${esc(S.map || '')}</textarea>
+        <p class="muted">It is printed as text on your recovery guide and as the QR code on each key card.</p>
+        <div class="row"><button data-act="loadMap">Load</button><button class="ghost" data-act="home">Back</button></div>
+      </div>`;
+    }
+    const addrs = V.addresses(k.map, S.net, 0, 20);
+    const done = k.verified.length;
+    return `<h1>Check my cards</h1>
+    <div class="panel">
+      <p>Wallet fingerprint <b class="mono fp">${V.walletFingerprint(k.map)}</b></p>
+      <p class="muted">It must match the fingerprint on every card.</p>
+      <p>${[1, 2, 3].map((i) => (k.verified.includes(i) ? `<span class="ok">Key ${i} ✓</span>` : `<span class="muted">Key ${i} not checked</span>`)).join(' &nbsp; ')}</p>
+      ${done === 3 ? `<p class="ok">All three cards open this vault. Any two of them can sweep it.</p>` : done === 2 ? `<p class="ok">Two cards proven: enough to sweep. Check the third too.</p>` : ''}
+    </div>
+    ${done < 3 ? `<div class="panel">
+      <h2>Check a key card</h2>
+      <label for="words">The 12 words on the card</label>
+      <textarea id="words" autocomplete="off" autocapitalize="off" spellcheck="false" autofocus></textarea>
+      <label for="pass">Its passphrase</label>
+      <input id="pass" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
+      ${k.msg ? `<p class="${k.msgOk ? 'ok' : 'bad'}">${esc(k.msg)}</p>` : ''}
+      <div class="row"><button data-act="checkKey">Check this card</button></div>
+    </div>` : ''}
+    <div class="panel">
+      <h2>Receive cards #1–20</h2>
+      <p class="muted">Each must match the printed receive card with the same number.</p>
+      <table>${addrs.map((a) => `<tr><td>#${a.index + 1}</td><td class="mono addr">${esc(group4(a.address))}</td></tr>`).join('')}</table>
+    </div>
+    <div class="row"><button class="ghost" data-act="home">Done</button></div>`;
+  },
+
+  refill: () => `
+    <h1>More receive cards</h1>
+    <div class="panel">
+      <label for="map">Wallet map</label>
+      <textarea id="map" class="mono" placeholder="wsh(sortedmulti(2,…))#…" autofocus>${esc(S.map || '')}</textarea>
+      <label for="batch">Batch</label>
+      <select id="batch">${[2, 3, 4, 5, 6, 7, 8, 9, 10].map((b) => `<option value="${b}">Batch ${b}: cards #${(b - 1) * 20 + 1}–${b * 20}</option>`).join('')}</select>
+      <p class="muted">Use cards in number order and finish one batch before starting the next.</p>
+      <div class="row"><button data-act="printRefill">Print</button><button class="ghost" data-act="home">Back</button></div>
+      ${S.refillFirst ? `<p>Same wallet? Address #1 of this map is <span class="mono addr">${esc(group4(S.refillFirst))}</span>: it must match your receive card #1.</p>` : ''}
+    </div>`,
+};
+
+// ---------------- create flow ----------------
+
+const CREATE = {
+  dice: () => `
+    <h2>Roll a die ${MIN_ROLLS} times</h2>
+    <p>Type each result (1–6). Your rolls are mixed with this device's randomness: either one alone is strong enough, so a fault in one is covered by the other.</p>
+    <label for="rolls">Rolls <span class="muted" id="rollcount">0 / ${MIN_ROLLS}</span></label>
+    <textarea id="rolls" class="mono" inputmode="numeric" autocomplete="off" autofocus></textarea>
+    <div class="row"><button data-act="useRolls" id="userolls" disabled>Use my rolls</button>
+    <button class="ghost" data-act="skipRolls">Skip: device randomness only</button></div>`,
+
+  words: () => `
+    <h2>Write these 12 words on Key card ${S.c.k + 1}</h2>
+    <p>By hand, in order. Never photograph them or type them anywhere else.</p>
+    <div class="words mono">${S.c.words.split(' ').map((w, i) => `<div><span>${i + 1}</span>${esc(w)}</div>`).join('')}</div>
+    <label style="font-weight:400"><input type="checkbox" id="wrote" style="width:auto"> I wrote all 12 words, in order, on Key card ${S.c.k + 1}</label>
+    <div class="row"><button data-act="wroteWords">Next</button></div>`,
+
+  confirm: () => `
+    <h2>Check your copy</h2>
+    <p>From your card, not from memory.</p>
+    ${S.c.ask.map((i) => `<label for="w${i}">Word ${i + 1}</label><input id="w${i}" class="mono" autocomplete="off" autocapitalize="off" spellcheck="false">`).join('')}
+    <div class="row"><button data-act="confirmWords">Check</button><button class="ghost" data-act="showWords">Show the words again</button></div>`,
+
+  pass: () => `
+    <h2>Passphrase for Key ${S.c.k + 1}</h2>
+    <p>Required with this card's words. <b>Never write it on the key card.</b> Memorise it, and write it in your passphrase letter, which is kept away from all key cards.</p>
+    <div class="pass mono">${esc(S.c.pass)}</div>
+    <div class="row"><button data-act="newPass" class="ghost">Another one</button><button data-act="ownPass" class="ghost">Use my own</button></div>
+    ${S.c.own ? `<label for="ownpass">Your passphrase (at least 4 words or 20 characters)</label><input id="ownpass" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">` : ''}
+    <div class="row"><button data-act="keepPass">I have it memorised and written in the letter</button></div>`,
+
+  passconfirm: () => `
+    <h2>Type the passphrase for Key ${S.c.k + 1}</h2>
+    <input id="pc" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" autofocus>
+    <div class="row"><button data-act="confirmPass">Confirm</button><button class="ghost" data-act="backPass">Show it again</button></div>`,
+};
+
+function newKeyState(k, keys) {
+  return { k, keys, step: 'dice', words: null, ask: null, pass: V.newPassphrase(), own: false };
+}
+
+function finishKey() {
+  const c = S.c;
+  const key = V.keyFromMnemonic(c.words, c.pass, S.net);
+  if (c.keys.some((p) => p.xpub === key.xpub)) {
+    S.err = 'This key is the same as an earlier one. Start this key again.';
+    S.c = newKeyState(c.k, c.keys);
+    return go('create');
+  }
+  c.keys.push({ fingerprint: key.fingerprint, origin: key.origin, xpub: key.xpub }); // public parts only
+  c.words = null;
+  c.pass = null;
+  if (c.keys.length === 3) {
+    S.map = V.walletMap(c.keys);
+    S.c = null;
+    return go('created');
+  }
+  S.c = newKeyState(c.k + 1, c.keys);
+  go('create');
+}
+
+// ---------------- printables ----------------
+
+function receiveSheet(map, from) {
+  const fp = V.walletFingerprint(map);
+  const list = V.addresses(map, S.net, from, 20);
+  const page = (items) => `<div class="sheet"><div class="rgrid">${items.map((a) => `
+    <div class="card rcard">
+      <div class="q">${qr(a.address.toUpperCase())}</div>
+      <div class="t">
+        <div class="head"><span class="n">#${a.index + 1}</span><span style="font-size:7.5pt;letter-spacing:.1em">RECEIVE · USE ONCE</span></div>
+        <div class="a">${esc(group4(a.address))}</div>
+        <div class="u">Wallet ${fp}<br>Used on ________ amount ________</div>
+      </div>
+    </div>`).join('')}</div></div>`;
+  return page(list.slice(0, 10)) + page(list.slice(10));
+}
+
+function keySheets(map) {
+  const fp = V.walletFingerprint(map);
+  const code = qr(map);
+  const card = (n) => `
+    <div class="card kcard">
+      <div class="head"><span style="letter-spacing:.18em">PAPER VAULT</span><span class="pill">SECRET · KEY ${n} OF 3</span></div>
+      <div class="body">
+        <div class="lines">${[...Array(12).keys()].map((i) => `<div>${String(i + 1).padStart(2, '0')}</div>`).join('')}</div>
+        <div class="qr">${code}<div>WALLET MAP · same on all 3 keys<br>needed to recover · not secret alone</div></div>
+      </div>
+      <div class="foot">
+        <div><b>Any 2 of 3</b> keys sweep the vault. Passphrase required: <b>not written here</b>.</div>
+        <div><b>Never</b> photograph these words or type them into a website.</div>
+        <div>Wallet <b>${fp}</b><br>Recover anywhere: Sparrow, Electrum, Bitcoin Core.</div>
+      </div>
+    </div>`;
+  return `<div class="sheet">${card(1)}${card(2)}</div><div class="sheet">${card(3)}</div>`;
+}
+
+function mapSheet(map) {
+  const fp = V.walletFingerprint(map);
+  const line = (l) => `<div><b style="width:2.1in;display:inline-block;white-space:nowrap">${l}</b></div>`;
+  return `<div class="sheet doc">
+    <h2>Paper Vault map · wallet ${fp}</h2>
+    <p>No secrets on this sheet. Keep it away from the key cards. Give it to the person who would inherit.</p>
+    <h3>Where things are</h3>
+    <div class="lines">${line('Key 1')}${line('Key 2')}${line('Key 3')}${line('Passphrase letter')}${line('Receive cards')}</div>
+    <h3>Record</h3>
+    <div class="lines">${line('Set up on')}${line('Cards checked on')}${line('Receive batches printed')}${line('Swept on / to')}</div>
+    <h3>If something goes wrong</h3>
+    <p>Lost one key card: nothing is lost. Sweep with the other two into a new vault.<br>
+    To open the vault: any 2 key cards, their passphrases, and the wallet map (the QR on any key card).<br>
+    Heirs: collect two key cards and the passphrase letter, then follow the recovery guide.</p>
+  </div>`;
+}
+
+function guideSheet(map) {
+  const fp = V.walletFingerprint(map);
+  const coin = S.net === 'mainnet' ? 0 : 1;
+  return `<div class="sheet doc">
+    <h2>Recovery guide · wallet ${fp}</h2>
+    <p>This vault is a standard Bitcoin 2-of-3 multisig wallet (P2WSH, sortedmulti). You can open it with Paper Vault or without it.</p>
+    <h3>With Paper Vault</h3>
+    <p>Open the Paper Vault page offline, choose Sweep, and follow the steps with any two key cards and their passphrases.</p>
+    <h3>Without Paper Vault (Sparrow Wallet)</h3>
+    <p>New wallet → Multi Signature, 2 of 3, Native Segwit (P2WSH). For two keystores: New or Imported Software Wallet → Mnemonic Words (BIP39), enter the card's 12 words, add its passphrase, derivation m/48'/${coin}'/0'/2'. For the third: xPub / Watch Only, using that key's xpub from the wallet map below. The wallet's addresses must match your receive cards. Then send everything to your own wallet.</p>
+    <h3>Wallet map (output descriptor)</h3>
+    <div class="map">${esc(map)}</div>
+    <p style="font-size:9pt">Each key: [fingerprint/48h/${coin}h/0h/2h]xpub. Key 1, 2 and 3 appear in that order.</p>
+  </div>`;
+}
+
+const DOCS = { keys: keySheets, receive: (m) => receiveSheet(m, 0), map: mapSheet, guide: guideSheet };
+
+function printDoc(doc) {
+  printEl.innerHTML = doc === 'all' ? Object.values(DOCS).map((f) => f(S.map)).join('') : DOCS[doc](S.map);
+  printEl.classList.remove('preview');
+  window.print();
+}
+
+// ---------------- actions ----------------
+
+const ACT = {
+  home: () => { S.chk = null; go('home'); },
+  startCreate: () => {
+    S.net = val('net') || S.net;
+    S.map = null;
+    S.c = newKeyState(0, []);
+    go('create');
+  },
+  skipRolls: () => { S.c.words = V.newMnemonic(''); S.c.step = 'words'; render(); },
+  useRolls: () => {
+    const rolls = val('rolls').replace(/[^1-6]/g, '');
+    if (rolls.length < MIN_ROLLS) return;
+    S.c.words = V.newMnemonic(rolls);
+    S.c.step = 'words';
+    render();
+  },
+  wroteWords: () => {
+    if (!document.getElementById('wrote').checked) { S.err = 'Tick the box once all 12 words are on the card.'; return render(); }
+    S.c.ask = pickThree();
+    S.c.step = 'confirm';
+    render();
+  },
+  showWords: () => { S.c.step = 'words'; render(); },
+  confirmWords: () => {
+    const w = S.c.words.split(' ');
+    const ok = S.c.ask.every((i) => val('w' + i).trim().toLowerCase() === w[i]);
+    if (!ok) { S.err = 'One or more words do not match. Check your card against the words again.'; S.c.step = 'words'; return render(); }
+    S.c.step = 'pass';
+    render();
+  },
+  newPass: () => { S.c.pass = V.newPassphrase(); S.c.own = false; render(); },
+  ownPass: () => { S.c.own = true; render(); },
+  keepPass: () => {
+    if (S.c.own) {
+      const p = val('ownpass').trim();
+      if (p.split(/\s+|-/).length < 4 && p.length < 20) { S.err = 'Too short. Use at least 4 words or 20 characters.'; return render(); }
+      S.c.pass = p;
+      S.c.own = false;
+    }
+    S.c.step = 'passconfirm';
+    render();
+  },
+  backPass: () => { S.c.step = 'pass'; render(); },
+  confirmPass: () => {
+    if (val('pc') !== S.c.pass) { S.err = 'That does not match. Look at it again.'; S.c.step = 'pass'; return render(); }
+    finishKey();
+  },
+  goPrint: () => go('print'),
+  printDoc: (el) => printDoc(el.dataset.doc),
+  preview: () => {
+    printEl.innerHTML = Object.values(DOCS).map((f) => f(S.map)).join('');
+    printEl.classList.add('preview');
+    printEl.scrollIntoView();
+  },
+  startCheck: () => { S.chk = { parsed: false, verified: [] }; go('check'); },
+  loadMap: () => {
+    const map = val('map').trim();
+    try {
+      V.parseWalletMap(map, S.net);
+      S.chk = { parsed: true, map, verified: [] };
+      S.map = map;
+    } catch (e) { S.err = e.message + ` (network: ${NET_LABEL[S.net]})`; }
+    render();
+  },
+  checkKey: () => {
+    const k = S.chk;
+    const words = V.normalizeWords(val('words'));
+    if (!V.isValidMnemonic(words)) { k.msg = 'Those are not 12 valid words. Check the spelling of each word.'; k.msgOk = false; return render(); }
+    const key = V.keyFromMnemonic(words, val('pass'), S.net);
+    const pos = V.keyPosition(k.map, key, S.net);
+    if (!pos) { k.msg = 'This card and passphrase do not open this vault. Most often the passphrase is wrong, or it belongs to another key.'; k.msgOk = false; }
+    else {
+      if (!k.verified.includes(pos)) k.verified.push(pos);
+      k.verified.sort();
+      k.msg = `This is Key ${pos} of 3. It opens this vault.`;
+      k.msgOk = true;
+    }
+    render();
+  },
+  startRefill: () => { S.refillFirst = null; go('refill'); },
+  printRefill: () => {
+    const map = val('map').trim();
+    const b = Number(val('batch'));
+    try { V.parseWalletMap(map, S.net); } catch (e) { S.err = e.message; return render(); }
+    S.map = map;
+    S.refillFirst = V.addresses(map, S.net, 0, 1)[0].address;
+    render();
+    printEl.innerHTML = receiveSheet(map, (b - 1) * 20);
+    printEl.classList.remove('preview');
+    window.print();
+  },
+};
+
+app.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-act]');
+  if (!el || el.disabled) return;
+  try { ACT[el.dataset.act](el); } catch (err) { S.err = err.message; render(); }
+});
+
+app.addEventListener('input', (e) => {
+  if (e.target.id === 'rolls') {
+    const n = e.target.value.replace(/[^1-6]/g, '').length;
+    document.getElementById('rollcount').textContent = `${n} / ${MIN_ROLLS}`;
+    document.getElementById('userolls').disabled = n < MIN_ROLLS;
+  }
+  if (e.target.id === 'net') S.net = e.target.value;
+});
+app.addEventListener('change', (e) => { if (e.target.id === 'net') S.net = e.target.value; });
+
+window.addEventListener('online', render);
+window.addEventListener('offline', render);
+window.addEventListener('beforeunload', (e) => { if (S.c) { e.preventDefault(); e.returnValue = ''; } });
+
+render();
