@@ -94,3 +94,7 @@ td, th { border-bottom: 1px solid var(--line); padding: 6px 4px; text-align: lef
 /* Words: number and word stay on one line; 2 columns on phones so 8-letter words fit. */
 .words div { white-space: nowrap; overflow: hidden; text-overflow: clip; }
 @media (max-width: 560px) { .words { grid-template-columns: repeat(2, minmax(0, 1fr)); } .panel { padding: 16px; } }
+.bars { display: grid; gap: 3px; margin: 4px 0 6px; max-width: 420px; }
+.bars div { display: grid; grid-template-columns: 1.4em minmax(0, 1fr) 2.4em; align-items: center; gap: 8px; font-size: 13px; }
+.bars i { display: block; height: 10px; background: var(--ink); min-width: 2px; }
+.bars b { text-align: right; font-weight: 400; color: var(--muted); }

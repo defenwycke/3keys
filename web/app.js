@@ -23,13 +23,6 @@ const val = (id) => (document.getElementById(id) || {}).value || '';
 const qr = (text, ecc = 'medium') => encodeQR(text, 'svg', { ecc });
 const group4 = (a) => a.match(/.{1,4}/g).join(' ');
 const btc = (sats) => (Number(sats) / 1e8).toFixed(8);
-const pickThree = () => {
-  const all = [...Array(12).keys()];
-  const out = [];
-  while (out.length < 3) out.push(all.splice(crypto.getRandomValues(new Uint32Array(1))[0] % all.length, 1)[0]);
-  return out.sort((a, b) => a - b);
-};
-
 // ---------------- shell ----------------
 
 function shell(body) {
@@ -82,11 +75,12 @@ const VIEWS = {
   create: () => {
     const c = S.c;
     const n = c.k + 1;
-    const steps = ['dice', 'words', 'confirm', 'pass', 'passconfirm'];
-    const names = ['Dice', 'Write words', 'Confirm', 'Passphrase', 'Confirm'];
+    const steps = c.quick ? ['words'] : ['dice', 'words', 'pass'];
+    const names = steps.map((st) => ({ dice: 'Dice', words: 'Write words', pass: 'Passphrase' })[st]);
     const bar = `<div class="steps">${(c.single ? [n] : [1, 2, 3]).map((i) => `<span class="${i < n ? 'done' : i === n ? 'now' : ''}">Key ${i}</span>`).join('')}
       <span style="border:none">·</span>
       ${steps.map((s, i) => `<span class="${s === c.step ? 'now' : steps.indexOf(c.step) > i ? 'done' : ''}">${names[i]}</span>`).join('')}</div>`;
+    if (c.step === 'mode') return `<h1>Make a vault</h1><div class="panel">${CREATE.mode()}</div>`;
     if (c.step === 'cards') return `<h1>First, your 3 key cards</h1><div class="panel">${CREATE.cards()}</div>`;
     return `<h1>Key ${n} of 3</h1>${bar}<div class="panel">${CREATE[c.step]()}</div>`;
   },
@@ -146,11 +140,13 @@ const VIEWS = {
     <div class="panel">
       <p>Wallet fingerprint, printed on every card:</p>
       <p class="fp mono">${fp}</p>
-      <p class="muted">The three keys exist only on your cards and in your passphrases now. This page has forgotten them.</p>
+      ${S.printed
+        ? '<p class="bad">Practice kit: the words are printed on the key cards. Anyone holding 2 of them can spend. Practice coins only.</p>'
+        : `<p class="muted">The three keys exist only on your cards${S.mode === 'quick' ? '' : ' and in your passphrases'} now. This page has forgotten them.</p>`}
     </div>
     <div class="panel">
       <h2>Next</h2>
-      <p>1. Print your kit: the 3 wallet map cards (keep one with each key card), the receive cards, the map sheet and the recovery guide. 2. Write the wallet fingerprint on each key card. 3. Check every card${S.multi ? ', each on its own device if you can' : ''}. 4. Only then send money to receive card #1.</p>
+      <p>1. Print your kit: ${S.printed ? 'the 3 key cards (words and wallet map QR on each)' : 'the 3 wallet map cards (keep one with each key card)'}, the receive cards, the map sheet and the recovery guide. 2. Write the wallet fingerprint on each key card. 3. Check every card${S.multi ? ', each on its own device if you can' : ''}. 4. Only then send money to receive card #1.</p>
       <div class="row"><button data-act="goPrint">Print the kit</button><button class="ghost" data-act="startCheck">Check my cards</button></div>
     </div>`;
   },
@@ -159,15 +155,15 @@ const VIEWS = {
     const fp = V.walletFingerprint(S.map);
     return `
     <h1>Print your kit</h1>
-    <p class="muted">Wallet <b class="mono">${fp}</b>. Nothing printed here is secret: the words are always handwritten.</p>
+    <p class="muted">Wallet <b class="mono">${fp}</b>. ${S.printed ? '<b class="bad">The key cards carry the words: treat them as secret.</b>' : 'Nothing printed here is secret: the words are always handwritten.'}</p>
     <div class="panel">
       <div class="row" style="margin-top:0">
-        <button data-act="printDoc" data-doc="mapcards">Wallet map cards (3)</button>
+        ${S.printed ? '<button data-act="printDoc" data-doc="filled">Key cards with words (3)</button>' : '<button data-act="printDoc" data-doc="mapcards">Wallet map cards (3)</button>'}
         <button data-act="printDoc" data-doc="receive">Receive cards #1–20</button>
         <button data-act="printDoc" data-doc="map">Map sheet</button>
         <button data-act="printDoc" data-doc="guide">Recovery guide</button>
       </div>
-      <div class="row"><button class="ghost" data-act="printDoc" data-doc="blank">Blank key cards (3)</button><span class="muted">spares, for a clean copy</span></div>
+      ${S.printed ? '' : '<div class="row"><button class="ghost" data-act="printDoc" data-doc="blank">Blank key cards (3)</button><span class="muted">spares, for a clean copy</span></div>'}
       <div class="row"><button class="ghost" data-act="printDoc" data-doc="all">Print everything</button>
       <button class="ghost" data-act="preview">Preview on screen</button></div>
     </div>
@@ -199,7 +195,7 @@ const VIEWS = {
       <h2>Check a key card</h2>
       <label for="words">The 12 words on the card</label>
       <textarea id="words" autocomplete="off" autocapitalize="off" spellcheck="false" autofocus></textarea>
-      <label for="pass">Its passphrase</label>
+      <label for="pass">Its passphrase <span class="muted">(leave empty for a Quick vault)</span></label>
       <input id="pass" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
       ${k.msg ? `<p class="${k.msgOk ? 'ok' : 'bad'}">${esc(k.msg)}</p>` : ''}
       <div class="row"><button data-act="checkKey">Check this card</button></div>
@@ -269,7 +265,7 @@ const VIEWS = {
         ${w.signedBy.length ? `<p class="ok">Key ${w.signedBy[0]} signed. Now any other key card.</p>` : '<p>Any key card. Its words and passphrase stay on this offline device and are forgotten after signing.</p>'}
         <label for="words">The 12 words on the card</label>
         <textarea id="words" autocomplete="off" autocapitalize="off" spellcheck="false" autofocus></textarea>
-        <label for="pass">Its passphrase</label>
+        <label for="pass">Its passphrase <span class="muted">(leave empty for a Quick vault)</span></label>
         <input id="pass" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
         <div class="row"><button data-act="signKey">Sign with this card</button><button class="ghost" data-act="home">Cancel</button></div>
       </div>`;
@@ -288,6 +284,17 @@ const VIEWS = {
 // ---------------- create flow ----------------
 
 const CREATE = {
+  mode: () => {
+    const real = S.net === 'mainnet';
+    return `
+    <h2>How do you want to make it?</h2>
+    <div class="menu">
+      <button data-act="mode" data-m="quick">Quick<small>This device picks the words. No dice, no passphrases: nothing to remember. You copy 12 words onto each card. Any 2 cards can spend, so keep them in 3 different places.</small></button>
+      <button class="ghost" data-act="mode" data-m="safe">Extra safe<small>Roll dice for each key and add a passphrase to each card. A thief needs 2 cards and their passphrases.</small></button>
+      <button class="ghost" data-act="mode" data-m="printed" ${real ? 'disabled' : ''}>Printed practice kit<small>Everything made and printed for you, words included, to learn how it works. ${real ? 'Practice coins only: choose Testnet / Signet on the home screen.' : 'Practice coins only.'}</small></button>
+    </div>
+    <div class="row"><button class="ghost" data-act="home">Back</button></div>`;
+  },
   cards: () => `
     <h2>Have 3 blank key cards in front of you</h2>
     <p>Each key's 12 words go straight onto its card, by hand, as the key is made. So the cards come first. They are blank: nothing secret is printed.</p>
@@ -304,6 +311,7 @@ const CREATE = {
     <div class="dice">${[1, 2, 3, 4, 5, 6].map((v) => `<button class="ghost" data-act="roll" data-v="${v}" aria-label="Rolled ${v}">${v}</button>`).join('')}<button class="ghost" data-act="unroll">Undo</button></div>
     <textarea id="rolls" class="mono" inputmode="numeric" autocomplete="off" aria-describedby="rollnote"></textarea>
     <p class="muted" id="rollnote" aria-live="polite">Tap the number you rolled, or type it. Only 1 to 6 count.</p>
+    <div id="dicebars" aria-live="polite"></div>
     <div class="row"><button data-act="useRolls" id="userolls" disabled>Use my rolls</button>
     ${S.c.diceOnly ? '' : '<button class="ghost" data-act="skipRolls">Skip: device randomness only</button>'}</div>`,
 
@@ -325,12 +333,6 @@ const CREATE = {
     <label style="font-weight:400"><input type="checkbox" id="wrote" style="width:auto"> I wrote all 12 words, in order, on Key card ${S.c.k + 1}</label>
     <div class="row"><button data-act="wroteWords">Next</button></div>`,
 
-  confirm: () => `
-    <h2>Check your copy</h2>
-    <p>From your card, not from memory.</p>
-    ${S.c.ask.map((i) => `<label for="w${i}">Word ${i + 1}</label><input id="w${i}" class="mono" autocomplete="off" autocapitalize="off" spellcheck="false">`).join('')}
-    <div class="row"><button data-act="confirmWords">Check</button><button class="ghost" data-act="showWords">Show the words again</button></div>`,
-
   pass: () => `
     <h2>Passphrase for Key ${S.c.k + 1}</h2>
     <p>Required with this card's words. <b>Never write it on the key card.</b> Memorise it, and write it in your passphrase letter, which is kept away from all key cards.</p>
@@ -339,14 +341,11 @@ const CREATE = {
     ${S.c.own ? `<label for="ownpass">Your passphrase (at least 4 words or 20 characters)</label><input id="ownpass" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">` : ''}
     <div class="row"><button data-act="keepPass">I have it memorised and written in the letter</button></div>`,
 
-  passconfirm: () => `
-    <h2>Type the passphrase for Key ${S.c.k + 1}</h2>
-    <input id="pc" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" autofocus>
-    <div class="row"><button data-act="confirmPass">Confirm</button><button class="ghost" data-act="backPass">Show it again</button></div>`,
 };
 
-function newKeyState(k, keys, diceOnly = false, single = false) {
-  return { k, keys, diceOnly, single, step: 'dice', words: null, rolls: null, ask: null, pass: V.newPassphrase(), own: false };
+// quick: this device picks the words, no dice, no passphrase.
+function newKeyState(k, keys, diceOnly = false, single = false, quick = false) {
+  return { k, keys, diceOnly, single, quick, step: quick ? 'words' : 'dice', words: quick ? V.newMnemonic('') : null, rolls: null, pass: quick ? '' : V.newPassphrase(), own: false };
 }
 
 function finishKey() {
@@ -354,7 +353,7 @@ function finishKey() {
   const key = V.keyFromMnemonic(c.words, c.pass, S.net);
   if (c.keys.some((p) => p.xpub === key.xpub)) {
     S.err = 'This key is the same as an earlier one. Start this key again.';
-    S.c = newKeyState(c.k, c.keys, c.diceOnly, c.single);
+    S.c = newKeyState(c.k, c.keys, c.diceOnly, c.single, c.quick);
     return go('create');
   }
   c.keys.push({ fingerprint: key.fingerprint, origin: key.origin, xpub: key.xpub }); // public parts only
@@ -373,7 +372,7 @@ function finishKey() {
     S.c = null;
     return go('handoff');
   }
-  S.c = newKeyState(c.k + 1, c.keys, c.diceOnly);
+  S.c = newKeyState(c.k + 1, c.keys, c.diceOnly, false, c.quick);
   go('create');
 }
 
@@ -396,18 +395,23 @@ function receiveSheet(map, from) {
 
 // Blank key cards, printed before any key exists: the words are handwritten onto them as each key is made.
 // The wallet map card printed with the kit is kept with each one.
-function keySheets() {
+// map: print the wallet map QR on the card (printed practice kit, where the keys exist before printing).
+function keySheets({ words = null, passphrase = true, map = null } = {}) {
+  const code = map ? qr(map) : '';
+  const fp = map ? V.walletFingerprint(map) : '';
   const card = (n) => `
     <div class="card kcard">
-      <div class="head"><span style="letter-spacing:.18em">3KEYS</span><span class="pill">SECRET · KEY ${n} OF 3</span></div>
+      <div class="head"><span style="letter-spacing:.18em">3KEYS</span><span class="pill">${words ? 'PRACTICE · ' : ''}SECRET · KEY ${n} OF 3</span></div>
       <div class="body">
-        <div class="lines">${[...Array(12).keys()].map((i) => `<div>${String(i + 1).padStart(2, '0')}</div>`).join('')}</div>
-        <div class="qr"><div style="border:1.5px dashed #999;height:1.9in;display:flex;align-items:center;justify-content:center;text-align:center;padding:.1in">Keep the WALLET MAP CARD with this card</div><div>Key ID ____________</div></div>
+        <div class="lines">${[...Array(12).keys()].map((i) => `<div>${String(i + 1).padStart(2, '0')}${words ? `&nbsp;&nbsp;<b style="color:#1c1917;font-size:11pt">${esc(words[n - 1].split(' ')[i])}</b>` : ''}</div>`).join('')}</div>
+        ${map
+          ? `<div class="qr">${code}<div>WALLET MAP · same on all 3 cards<br>needed to recover · not secret alone</div></div>`
+          : `<div class="qr"><div style="border:1.5px dashed #999;height:1.9in;display:flex;align-items:center;justify-content:center;text-align:center;padding:.1in">Keep the WALLET MAP CARD with this card</div><div>Key ID ____________</div></div>`}
       </div>
       <div class="foot">
-        <div><b>Any 2 of 3</b> keys sweep the vault. Passphrase required: <b>not written here</b>.</div>
+        <div><b>Any 2 of 3</b> keys sweep the vault. ${passphrase ? 'Passphrase required: <b>not written here</b>.' : 'No passphrase.'}</div>
         <div><b>Never</b> photograph these words or type them into a website.</div>
-        <div>Wallet <b>__________</b><br>Recover anywhere: Sparrow, Electrum, Bitcoin Core.</div>
+        <div>Wallet <b>${fp || '__________'}</b><br>Recover anywhere: Sparrow, Electrum, Bitcoin Core.</div>
       </div>
     </div>`;
   return `<div class="sheet">${card(1)}${card(2)}</div><div class="sheet">${card(3)}</div>`;
@@ -467,9 +471,17 @@ function guideSheet(map) {
 
 // The kit printed after creation. Key cards are printed blank BEFORE creation (doc 'blank').
 const DOCS = { mapcards: mapCards, receive: (m) => receiveSheet(m, 0), map: mapSheet, guide: guideSheet };
-const EXTRA_DOCS = { blank: () => keySheets() };
+const EXTRA_DOCS = {
+  blank: () => keySheets({ passphrase: S.mode !== 'quick' }),
+  filled: (map) => keySheets({ words: S.printed, passphrase: false, map }),
+};
 
-function kitDocs() { return Object.values(DOCS); }
+// The printed kit's key cards carry the wallet map QR themselves, so it needs no separate wallet map cards.
+function kitDocs() {
+  if (!S.printed) return Object.values(DOCS);
+  const { mapcards, ...rest } = DOCS;
+  return [EXTRA_DOCS.filled, ...Object.values(rest)];
+}
 
 function printDoc(doc) {
   printHtml(doc === 'all' ? kitDocs().map((f) => f(S.map)).join('') : (DOCS[doc] || EXTRA_DOCS[doc])(S.map));
@@ -500,13 +512,15 @@ printEl.addEventListener('click', (e) => {
 // ---------------- actions ----------------
 
 const ACT = {
-  home: () => { S.chk = null; go('home'); },
+  home: () => { S.chk = null; S.printed = null; go('home'); },
   startCreate: () => {
     S.net = val('net') || S.net;
     S.map = null;
     S.multi = false;
+    S.printed = null;
+    S.mode = null;
     S.c = newKeyState(0, []);
-    S.c.step = 'cards';
+    S.c.step = 'mode';
     go('create');
   },
   goMulti: () => { S.net = val('net') || S.net; S.one = null; go('multi'); },
@@ -550,7 +564,22 @@ const ACT = {
   },
   roll: (el) => { document.getElementById('rolls').value += el.dataset.v; updateRolls(); },
   unroll: () => { const b = document.getElementById('rolls'); b.value = b.value.replace(/[^1-6]/g, '').slice(0, -1); updateRolls(); },
-  cardsReady: () => { S.c.step = 'dice'; render(); },
+  mode: (el) => {
+    S.mode = el.dataset.m;
+    if (S.mode === 'printed') {
+      if (S.net === 'mainnet') throw new Error('The printed kit is for practice coins only.');
+      // Everything made here and printed: for learning the process, never for real money.
+      S.printed = [0, 1, 2].map(() => V.newMnemonic(''));
+      S.map = V.walletMap(S.printed.map((w) => V.keyFromMnemonic(w, '', S.net)));
+      S.multi = false;
+      S.c = null;
+      return go('created');
+    }
+    S.c = newKeyState(0, [], false, false, S.mode === 'quick');
+    S.c.step = 'cards';
+    render();
+  },
+  cardsReady: () => { S.c.step = S.c.quick ? 'words' : 'dice'; render(); },
   skipRolls: () => { S.c.words = V.newMnemonic(''); S.c.step = 'words'; render(); },
   useRolls: () => {
     const rolls = val('rolls').replace(/[^1-6]/g, '');
@@ -566,15 +595,7 @@ const ACT = {
   },
   wroteWords: () => {
     if (!document.getElementById('wrote').checked) { S.err = 'Tick the box once all 12 words are on the card.'; return render(); }
-    S.c.ask = pickThree();
-    S.c.step = 'confirm';
-    render();
-  },
-  showWords: () => { S.c.step = 'words'; render(); },
-  confirmWords: () => {
-    const w = S.c.words.split(' ');
-    const ok = S.c.ask.every((i) => val('w' + i).trim().toLowerCase() === w[i]);
-    if (!ok) { S.err = 'One or more words do not match. Check your card against the words again.'; S.c.step = 'words'; return render(); }
+    if (S.c.quick) return finishKey();
     S.c.step = 'pass';
     render();
   },
@@ -587,12 +608,6 @@ const ACT = {
       S.c.pass = p;
       S.c.own = false;
     }
-    S.c.step = 'passconfirm';
-    render();
-  },
-  backPass: () => { S.c.step = 'pass'; render(); },
-  confirmPass: () => {
-    if (val('pc') !== S.c.pass) { S.err = 'That does not match. Look at it again.'; S.c.step = 'pass'; return render(); }
     finishKey();
   },
   goPrint: () => go('print'),
@@ -714,6 +729,12 @@ function updateRolls() {
     : 'Tap the number you rolled, or type it. Only 1 to 6 count.';
   document.getElementById('rollcount').textContent = n < MIN_ROLLS ? `${n} / ${MIN_ROLLS}` : `${n} rolls: enough. Extra rolls are fine, every roll is used`;
   document.getElementById('userolls').disabled = n < MIN_ROLLS;
+  const d = V.diceCheck(box.value);
+  const max = Math.max(1, ...d.counts);
+  document.getElementById('dicebars').innerHTML = n ? `<div class="bars">${d.counts.map((c, i) => `<div><span>${i + 1}</span><i style="width:${(100 * c) / max}%"></i><b>${c}</b></div>`).join('')}</div>
+    ${d.ok === null ? '<p class="muted">After 30 rolls this checks that they look like fair dice.</p>'
+      : d.ok ? '<p class="ok">Looks like fair dice.</p>'
+      : `<p class="bad">This does not look like real dice: ${esc(d.problems.join('; '))}. Roll real dice again, or carry on if you are sure.</p>`}` : '';
 }
 
 app.addEventListener('input', (e) => {

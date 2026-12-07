@@ -44,5 +44,25 @@ let refused = 0;
 for (const bad of ['1'.repeat(49), '1234567'.repeat(10), '']) { try { V.diceOnlyMnemonic(bad); } catch { refused++; } }
 check('too few rolls or non-dice digits are refused', refused === 3);
 
+// Dice check: fair rolls (from the OS random generator) rarely trip it; clearly bad rolls always do.
+const { randomInt } = await import('node:crypto');
+const fair = (n) => Array.from({ length: n }, () => 1 + randomInt(6)).join('');
+let alarms = 0;
+for (let i = 0; i < 2000; i++) if (V.diceCheck(fair(50 + (i % 51))).ok === false) alarms++;
+check('dice check: false alarms on fair dice under 2%', alarms < 40, `${alarms}/2000`);
+const bad = {
+  'one face only': '1'.repeat(50),
+  'counting 123456': '123456'.repeat(9),
+  'counting up and down': '1234565432'.repeat(5),
+  'a face missing': fair(200).replace(/6/g, '5').slice(0, 60),
+  'lopsided (half sixes)': Array.from({ length: 60 }, (_, i) => (i % 2 ? '6' : String(1 + (i % 5)))).join(''),
+  'a run of 8': fair(42).replace(/(.)/, '44444444'),
+};
+for (const [name, r] of Object.entries(bad)) {
+  const c = V.diceCheck(r);
+  check(`dice check flags ${name}`, c.ok === false, c.problems.join('; '));
+}
+check('dice check waits for 30 rolls before judging', V.diceCheck('111111').ok === null);
+
 console.log(failures ? `\n${failures} FAILED` : '\nALL PASSED');
 process.exit(failures ? 1 : 0);

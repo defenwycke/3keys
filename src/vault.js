@@ -305,6 +305,30 @@ export function descsumCreate(s) {
 }
 
 // A memorable passphrase: 4 random words from the BIP39 list (44 bits).
+// Dice sanity check. One set of rolls can never be PROVEN random; this only catches rolls that are clearly not
+// fair dice: a face that never appears, a lopsided spread, a long run of one face, or a typed pattern.
+// Thresholds keep false alarms on real dice rare (about 1 in 100 or less for 50+ rolls).
+export function diceCheck(rolls) {
+  const r = String(rolls).replace(/[^1-6]/g, '');
+  const n = r.length;
+  const counts = [0, 0, 0, 0, 0, 0];
+  for (const ch of r) counts[ch - 1]++;
+  const problems = [];
+  if (n < 30) return { n, counts, ok: null, problems };
+  const missing = counts.map((c, i) => (c === 0 ? i + 1 : null)).filter(Boolean);
+  if (missing.length) problems.push(`${missing.join(', ')} never came up`);
+  const e = n / 6;
+  const chi = counts.reduce((t, c) => t + (c - e) ** 2 / e, 0);
+  if (!missing.length && chi > 20.5) problems.push('some numbers came up far more often than others'); // p < 0.001, 5 dof
+  let run = 1, longest = 1;
+  for (let i = 1; i < n; i++) { run = r[i] === r[i - 1] ? run + 1 : 1; longest = Math.max(longest, run); }
+  if (longest >= 7) problems.push(`the same number ${longest} times in a row`);
+  let steps = 0;
+  for (let i = 1; i < n; i++) if (Math.abs(r[i] - r[i - 1]) === 1) steps++;
+  if (steps / (n - 1) > 0.5) problems.push('too many counting patterns like 1234 or 6543'); // fair dice: 10/36
+  return { n, counts, ok: problems.length === 0, problems };
+}
+
 export function newPassphrase(machine = randomBytes(8)) {
   const out = [];
   for (let i = 0; i < 4; i++) out.push(wordlist[((machine[2 * i] << 8) | machine[2 * i + 1]) & 2047]);
