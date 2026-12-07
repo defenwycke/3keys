@@ -300,7 +300,9 @@ const CREATE = {
       ? 'This device adds nothing: the same rolls give the same 12 words on a COLDCARD, a SeedSigner or any computer (SHA-256 of the rolls). Use real dice, roll each one fairly, and type every result.'
       : "Type each result (1–6). Your rolls are mixed with this device's randomness: either one alone is strong enough, so a fault in one is covered by the other."}</p>
     <label for="rolls">Rolls <span class="muted" id="rollcount">0 / ${MIN_ROLLS}</span></label>
-    <textarea id="rolls" class="mono" inputmode="numeric" autocomplete="off" autofocus></textarea>
+    <div class="dice">${[1, 2, 3, 4, 5, 6].map((v) => `<button class="ghost" data-act="roll" data-v="${v}" aria-label="Rolled ${v}">${v}</button>`).join('')}<button class="ghost" data-act="unroll">Undo</button></div>
+    <textarea id="rolls" class="mono" inputmode="numeric" autocomplete="off" aria-describedby="rollnote"></textarea>
+    <p class="muted" id="rollnote" aria-live="polite">Tap the number you rolled, or type it. Only 1 to 6 count.</p>
     <div class="row"><button data-act="useRolls" id="userolls" disabled>Use my rolls</button>
     ${S.c.diceOnly ? '' : '<button class="ghost" data-act="skipRolls">Skip: device randomness only</button>'}</div>`,
 
@@ -545,6 +547,8 @@ const ACT = {
     S.cmb = null;
     go('created');
   },
+  roll: (el) => { document.getElementById('rolls').value += el.dataset.v; updateRolls(); },
+  unroll: () => { const b = document.getElementById('rolls'); b.value = b.value.replace(/[^1-6]/g, '').slice(0, -1); updateRolls(); },
   cardsReady: () => { S.c.step = 'dice'; render(); },
   skipRolls: () => { S.c.words = V.newMnemonic(''); S.c.step = 'words'; render(); },
   useRolls: () => {
@@ -697,12 +701,22 @@ app.addEventListener('click', (e) => {
   Promise.resolve().then(() => ACT[el.dataset.act](el)).catch((err) => { S.err = err.message; render(); });
 });
 
+// A die only shows 1 to 6: anything else is removed as it is typed, and the page says so.
+function updateRolls() {
+  const box = document.getElementById('rolls');
+  const bad = [...new Set(box.value.replace(/[1-6\s]/g, ''))];
+  const clean = box.value.replace(/[^1-6]/g, ''); // spaces and line breaks go quietly
+  if (clean !== box.value) box.value = clean;
+  const n = box.value.length;
+  document.getElementById('rollnote').textContent = bad.length
+    ? `Removed ${bad.map((c) => `"${c}"`).join(', ')}: a die only shows 1 to 6.`
+    : 'Tap the number you rolled, or type it. Only 1 to 6 count.';
+  document.getElementById('rollcount').textContent = n < MIN_ROLLS ? `${n} / ${MIN_ROLLS}` : `${n} rolls: enough. Extra rolls are fine, every roll is used`;
+  document.getElementById('userolls').disabled = n < MIN_ROLLS;
+}
+
 app.addEventListener('input', (e) => {
-  if (e.target.id === 'rolls') {
-    const n = e.target.value.replace(/[^1-6]/g, '').length;
-    document.getElementById('rollcount').textContent = n < MIN_ROLLS ? `${n} / ${MIN_ROLLS}` : `${n} rolls: enough. Extra rolls are fine, every roll is used`;
-    document.getElementById('userolls').disabled = n < MIN_ROLLS;
-  }
+  if (e.target.id === 'rolls') updateRolls();
   if (e.target.id === 'net') S.net = e.target.value;
 });
 app.addEventListener('change', (e) => {

@@ -86,3 +86,6 @@ td, th { border-bottom: 1px solid var(--line); padding: 6px 4px; text-align: lef
 @media screen { #print.preview { display: block; max-width: 760px; margin: 0 auto 40px; padding: 0 20px; } }
 .printnote { border: 2px solid var(--accent); background: #fff; padding: 16px; margin: 0 0 18px; }
 @media print { .printnote { display: none; } }
+.dice { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin: 6px 0 10px; }
+.dice button { padding: 8px 0; font-size: 20px; min-height: 52px; }
+.dice button:last-child { font-size: 14px; }

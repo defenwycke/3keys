@@ -41,6 +41,11 @@ await page.click('[data-act=cardsReady]');
 const cards = [];
 for (let k = 0; k < 3; k++) {
   if (k === 0) {
+    await page.fill('#rolls', '0 7 9');
+    check('dice: 0, 7 and 9 are removed and the page says why', (await page.inputValue('#rolls')) === '' && (await page.textContent('#rollnote')).includes('a die only shows 1 to 6'));
+    for (const v of '316') await page.click(`[data-act=roll][data-v="${v}"]`);
+    await page.click('[data-act=unroll]');
+    check('dice buttons add rolls, Undo removes the last', (await page.inputValue('#rolls')) === '31' && (await page.textContent('#rollcount')).startsWith('2 /'));
     await page.fill('#rolls', '3164252615342661235164523416253416253461524361524361');
     await page.click('#userolls');
   } else {
