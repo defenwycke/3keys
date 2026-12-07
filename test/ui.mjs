@@ -33,6 +33,9 @@ await page.click('[data-act=startCreate]');
 check('create starts with blank key cards, before any words', await page.isVisible('text=Have 3 blank key cards in front of you') && !(await page.$('#rolls')));
 await page.click('[data-act=printDoc][data-doc=blank]');
 check('blank key cards: 3 cards, no QR, nothing secret', (await page.$$eval('#print .kcard', (c) => c.length)) === 3 && (await page.$$eval('#print svg', (s) => s.length)) === 0);
+check('print also shows the pages on screen, with what to do if printing is blocked', await page.isVisible('#print .kcard') && await page.isVisible('text=No print window?'));
+await page.click('[data-pact=close]');
+check('closing the on-screen pages clears them', (await page.$$eval('#print .kcard', (c) => c.length)) === 0);
 await page.click('[data-act=cardsReady]');
 
 const cards = [];

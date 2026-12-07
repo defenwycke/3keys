@@ -468,10 +468,30 @@ const EXTRA_DOCS = { blank: () => keySheets() };
 function kitDocs() { return Object.values(DOCS); }
 
 function printDoc(doc) {
-  printEl.innerHTML = doc === 'all' ? kitDocs().map((f) => f(S.map)).join('') : (DOCS[doc] || EXTRA_DOCS[doc])(S.map);
-  printEl.classList.remove('preview');
-  window.print();
+  printHtml(doc === 'all' ? kitDocs().map((f) => f(S.map)).join('') : (DOCS[doc] || EXTRA_DOCS[doc])(S.map));
 }
+
+// Some viewers silently ignore window.print() (a file opened inside another app on iPhone, a sandboxed frame).
+// So the pages are always shown on screen too, with a way out that works everywhere.
+const PRINT_NOTE = `<div class="printnote">
+  <b>These are the pages to print.</b>
+  <p>No print window? Some viewers block printing, for example a file opened inside another app. Open this page in Safari or Chrome and try again, or use your browser's Share → Print. Nothing on these pages is secret, so a screenshot to print later is fine too.</p>
+  <div class="row"><button data-pact="print">Print</button><button class="ghost" data-pact="close">Close</button></div>
+</div>`;
+
+function printHtml(html) {
+  printEl.innerHTML = PRINT_NOTE + html;
+  printEl.classList.add('preview');
+  printEl.scrollIntoView();
+  try { window.print(); } catch { /* the note on screen says what to do */ }
+}
+
+printEl.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-pact]');
+  if (!b) return;
+  if (b.dataset.pact === 'print') { try { window.print(); } catch { /* see note */ } }
+  else { printEl.innerHTML = ''; printEl.classList.remove('preview'); window.scrollTo(0, 0); }
+});
 
 // ---------------- actions ----------------
 
@@ -665,9 +685,7 @@ const ACT = {
     S.map = map;
     S.refillFirst = V.addresses(map, S.net, 0, 1)[0].address;
     render();
-    printEl.innerHTML = receiveSheet(map, (b - 1) * 20);
-    printEl.classList.remove('preview');
-    window.print();
+    printHtml(receiveSheet(map, (b - 1) * 20));
   },
 };
 
