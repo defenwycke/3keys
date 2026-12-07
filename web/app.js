@@ -167,6 +167,7 @@ const VIEWS = {
         <button data-act="printDoc" data-doc="map">Map sheet</button>
         <button data-act="printDoc" data-doc="guide">Recovery guide</button>
       </div>
+      <div class="row"><button class="ghost" data-act="printDoc" data-doc="blank">Blank key cards (3)</button><span class="muted">spares, for a clean copy</span></div>
       <div class="row"><button class="ghost" data-act="printDoc" data-doc="all">Print everything</button>
       <button class="ghost" data-act="preview">Preview on screen</button></div>
     </div>

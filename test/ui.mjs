@@ -72,6 +72,7 @@ const map = V.walletMap(cards.map((c) => V.keyFromMnemonic(c.words, c.pass, 'reg
 check('wallet fingerprint matches the cards', fpShown === V.walletFingerprint(map), fpShown);
 
 await page.click('[data-act=goPrint]');
+check('print page offers blank key cards again', await page.isVisible('[data-act=printDoc][data-doc=blank]'));
 await page.click('[data-act=preview]');
 const svgs = await page.$$eval('#print svg', (s) => s.length);
 check('print preview: 3 wallet map card QRs + 20 receive QRs, no key cards', svgs === 23 && !(await page.$('#print .kcard')), `${svgs} QR codes`);
