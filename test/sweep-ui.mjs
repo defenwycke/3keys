@@ -50,6 +50,10 @@ try {
   // ---- online helper: answer its Esplora calls from Core
   const online = await browser.newPage();
   let scanQueue = Promise.resolve(); // Core runs one scantxoutset at a time
+  // Throttle like mempool.space: refuse the first try of every 4th address lookup with a 429 and NO CORS header,
+  // so the browser sees only a network error. The helper must wait, retry and still find every deposit.
+  let lookups = 0, throttled = 0;
+  const refusedOnce = new Set();
   await online.route('http://127.0.0.1:3002/**', async (route) => {
     const url = new URL(route.request().url());
     const parts = url.pathname.split('/').filter(Boolean);
@@ -63,6 +67,11 @@ try {
       catch (e) { return route.fulfill({ status: 400, body: e.message, headers: { 'access-control-allow-origin': '*' } }); }
     }
     if (parts[0] === 'address') {
+      if (++lookups % 4 === 0 && !refusedOnce.has(url.pathname)) {
+        refusedOnce.add(url.pathname);
+        throttled++;
+        return route.fulfill({ status: 429, body: 'Too Many Requests' });
+      }
       const scan = await (scanQueue = scanQueue.catch(() => {}).then(() => rpc('scantxoutset', ['start', [`addr(${parts[1]})`]])));
       const utxos = scan.unspents.map((u) => ({ txid: u.txid, vout: u.vout, value: Math.round(u.amount * 1e8), status: { confirmed: true } }));
       if (parts[2] === 'utxo') return json(utxos);
@@ -77,6 +86,7 @@ try {
   await online.click('[data-act=find]');
   await online.waitForSelector('text=3 deposits', { timeout: 30000 });
   check('helper finds all 3 deposits, including one on card #23', await online.isVisible('text=Card #23'));
+  check('server throttling (429, no CORS header) is waited out and retried', throttled > 0, `${throttled} refused lookups retried`);
   await online.fill('#dest', dest);
   await online.click('[data-act=make]');
   const code = await online.inputValue('#code');

@@ -28,7 +28,7 @@ function render() {
   <button class="${S.tab === 'broadcast' ? '' : 'ghost'}" data-act="tab" data-tab="broadcast">3 · Broadcast</button>
   <button class="${S.tab === 'bump' ? '' : 'ghost'}" data-act="tab" data-tab="bump">Raise fee</button></div>
   ${S.err ? `<div class="panel warn"><span class="bad">${esc(S.err)}</span></div>` : ''}
-  ${S.busy ? `<div class="panel"><b>${esc(S.busy)}</b></div>` : ''}
+  ${S.busy ? `<div class="panel"><b id="busy">${esc(S.busy)}</b></div>` : ''}
   ${S.tab === 'prepare' ? prepare() : S.tab === 'bump' ? bump() : broadcast()}`;
   S.err = '';
 }
@@ -114,10 +114,37 @@ function readServer() {
   S.server = (val('server') || S.server).trim().replace(/\/+$/, '');
 }
 
+// Public servers throttle bursts (mempool.space answers 429 to ~20 requests at once). Ask at most 3 at a time,
+// and retry with a growing wait when the server says slow down. In a browser a throttled reply often has no
+// CORS headers and shows up only as a network error (TypeError), so that is retried too.
+const MAX_INFLIGHT = 3;
+let inflight = 0;
+const queue = [];
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function slot(fn) {
+  while (inflight >= MAX_INFLIGHT) await new Promise((r) => queue.push(r));
+  inflight++;
+  try { return await fn(); } finally { inflight--; queue.shift()?.(); }
+}
 async function getJSON(path) {
-  const r = await fetch(S.server + path);
-  if (!r.ok) throw new Error(`server answered ${r.status} for ${path}`);
-  return r.json();
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await slot(async () => {
+        const r = await fetch(S.server + path);
+        if (r.status === 429 || r.status >= 500) throw Object.assign(new Error(`server answered ${r.status} for ${path}`), { retry: true });
+        if (!r.ok) throw new Error(`server answered ${r.status} for ${path}`);
+        return r.json();
+      });
+    } catch (e) {
+      if (!(e.retry || e instanceof TypeError) || attempt >= 6) throw e;
+      await sleep(Math.min(10000, 750 * 2 ** attempt));
+    }
+  }
+}
+
+function progress(text) {
+  const el = document.getElementById('busy');
+  if (el) el.textContent = text;
 }
 
 // Scan receive cards batch by batch: at least the printed batches, then until a whole batch is unused.
@@ -127,8 +154,10 @@ async function findDeposits() {
   let from = 0;
   for (;;) {
     const addrs = V.addresses(map, S.net, from, GAP);
+    let done = 0;
     const stats = await Promise.all(addrs.map(async (a) => {
       const info = await getJSON(`/address/${a.address}`);
+      progress(`Looking up receive cards #${from + 1}–${from + GAP}: ${++done} of ${GAP}…`);
       const used = info.chain_stats.tx_count + info.mempool_stats.tx_count > 0;
       const list = used ? await getJSON(`/address/${a.address}/utxo`) : [];
       return { a, used, list };
