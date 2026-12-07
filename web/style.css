@@ -89,3 +89,8 @@ td, th { border-bottom: 1px solid var(--line); padding: 6px 4px; text-align: lef
 .dice { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin: 6px 0 10px; }
 .dice button { padding: 8px 0; font-size: 20px; min-height: 52px; }
 .dice button:last-child { font-size: 14px; }
+/* Long codes (commands, addresses) wrap inside their box instead of running out of it. */
+.mono, code { overflow-wrap: anywhere; }
+/* Words: number and word stay on one line; 2 columns on phones so 8-letter words fit. */
+.words div { white-space: nowrap; overflow: hidden; text-overflow: clip; }
+@media (max-width: 560px) { .words { grid-template-columns: repeat(2, minmax(0, 1fr)); } .panel { padding: 16px; } }

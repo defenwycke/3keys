@@ -125,6 +125,12 @@ for (let k = 0; k < 2; k++) {
   await page.fill('#rolls', diceRolls[k]);
   await page.click('#userolls');
   const w = (await page.$$eval('.words div', (ds) => ds.map((d) => d.lastChild.textContent))).join(' ');
+  if (k === 0) {
+    await page.setViewportSize({ width: 375, height: 800 });
+    const out = await page.evaluate(() => [...document.querySelectorAll('#app *')].filter((e) => e.getBoundingClientRect().right > document.documentElement.clientWidth + 1).map((e) => e.tagName).slice(0, 5));
+    check('phone width (375px): nothing on the words screen runs off the edge', out.length === 0, out.join(' '));
+    await page.setViewportSize({ width: 1280, height: 720 });
+  }
   check(`dice only key ${k + 1}: words = SHA-256 of the rolls`, w === V.diceOnlyMnemonic(diceRolls[k]), w.split(' ').slice(0, 3).join(' ') + ' …');
   check(`dice only key ${k + 1}: shows how to check elsewhere`, await page.isVisible('#dicecheck'));
   await page.check('#wrote');
