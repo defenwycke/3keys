@@ -115,3 +115,5 @@ td, th { border-bottom: 1px solid var(--line); padding: 6px 4px; text-align: lef
 .wp-keys div { display: flex; justify-content: center; gap: 4px; }
 .wp-keys button { flex: 0 1 2.6em; min-width: 0; min-height: 44px; padding: 0; font-size: 17px; background: #fff; color: var(--ink); }
 .wp-keys button:disabled { opacity: 0.2; }
+.brand .ver { font-weight: 400; letter-spacing: 0.05em; color: var(--muted); }
+.vfoot { margin-top: 40px; border-top: 1px solid var(--line); padding-top: 10px; }

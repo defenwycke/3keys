@@ -21,7 +21,7 @@ const btcAmt = (sats) => (Number(sats) / 1e8).toFixed(8);
 
 function render() {
   app.innerHTML = `
-  <div class="bar"><span class="brand">3KEYS · ONLINE HELPER</span><span class="status on">NEVER TYPE KEY WORDS HERE</span></div>
+  <div class="bar"><span class="brand">3KEYS · ONLINE HELPER <span class="ver">v${__VERSION__}</span></span><span class="status on">NEVER TYPE KEY WORDS HERE</span></div>
   <div class="panel warn"><b>Experimental: not yet reviewed.</b> Use practice coins (Testnet / Signet) only. Do not put real bitcoin in a 3keys vault yet.</div>
   <p class="muted">This page only reads the public blockchain. Your key cards are used in the offline page, never here.</p>
   <div class="row"><button class="${S.tab === 'prepare' ? '' : 'ghost'}" data-act="tab" data-tab="prepare">1 · Prepare sweep</button>

@@ -5,6 +5,8 @@ import { build } from 'esbuild';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 
+const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
+
 const PAGES = [
   { entry: 'web/app.js', out: 'dist/3keys.html', title: '3keys', connect: "'none'" },
   { entry: 'web/online.js', out: 'dist/3keys-online.html', title: '3keys · online helper',
@@ -21,6 +23,7 @@ const out = await build({
   minify: false,
   legalComments: 'inline',
   write: false,
+  define: { __VERSION__: JSON.stringify(pkg.version) },
 });
 let js = out.outputFiles[0].text;
 if (/<\/script/i.test(js)) throw new Error('bundle contains </script');

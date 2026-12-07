@@ -8,8 +8,8 @@ const NET_LABEL = { mainnet: 'Bitcoin', testnet: 'Testnet / Signet (practice)', 
 const MIN_ROLLS = 50; // 50 rolls of a d6 ~ 129 bits
 
 const S = {
-  net: 'testnet',
-  name: '', // practice coins by default until the review round is done
+  net: 'testnet', // practice coins by default until the review round is done
+  name: '',
   screen: 'home',
   map: null, // wallet map of the vault made or loaded in this session
   c: null, // create flow state
@@ -30,6 +30,15 @@ const nameField = () => `
   <label for="vname">Vault name <span class="muted">(optional)</span></label>
   <input id="vname" maxlength="24" autocomplete="off" spellcheck="false" value="${esc(S.name)}" placeholder="for example Vault A">
   <p class="muted">Printed next to the wallet fingerprint, to tell your vaults apart. Pick a plain name: anyone who sees a receive card sees it. You can change it and print again any time.</p>`;
+// Vault birthday: the date it was made, and (real bitcoin only) the block height estimated from this
+// device's clock, since an offline device cannot ask the network. Tells a recovery wallet where to start looking.
+const dmy = (d) => `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`;
+function vaultBorn() {
+  const now = new Date();
+  if (now.getFullYear() < 2025) return { date: null, height: null }; // the clock is clearly wrong
+  const height = S.net === 'mainnet' ? Math.floor(840000 + (now.getTime() / 1000 - 1713571767) / 600) : null;
+  return { date: dmy(now), height };
+}
 const btc = (sats) => (Number(sats) / 1e8).toFixed(8);
 // ---------------- shell ----------------
 
@@ -37,13 +46,14 @@ function shell(body) {
   const online = navigator.onLine;
   return `
   <div class="bar">
-    <span class="brand">3KEYS</span>
+    <span class="brand">3KEYS <span class="ver">v${__VERSION__}</span></span>
     <span class="status ${online ? 'on' : 'off'}">${online ? 'ONLINE: turn on airplane mode' : 'OFFLINE'}</span>
   </div>
   ${S.net !== 'mainnet' ? `<p class="muted"><b>${esc(NET_LABEL[S.net])}</b>: practice coins only.</p>` : ''}
   <div class="panel warn"><b>Experimental: not yet reviewed.</b> Use practice coins (Testnet / Signet) only. Do not put real bitcoin in a 3keys vault yet.</div>
   ${S.err ? `<div class="panel warn"><span class="bad">${esc(S.err)}</span></div>` : ''}
-  ${body}`;
+  ${body}
+  <p class="muted vfoot">3keys v${__VERSION__}. Check this file against SHA256SUMS at github.com/defenwycke/3keys before you trust it.</p>`;
 }
 
 function render() {
@@ -73,9 +83,58 @@ function go(screen) {
 // ---------------- views ----------------
 
 const VIEWS = {
+  about: () => `
+    <h1>How 3keys works</h1>
+    <p>3keys is a piggy bank for bitcoin, made of paper. You fill it by sending bitcoin to it. It opens with any 2 of its 3 keys. When you open it, everything comes out at once.</p>
+    <div class="panel">
+      <h2>What you get</h2>
+      <ul>
+        <li><b>3 key cards.</b> Each has 12 words written by hand. The words are the keys. Any 2 cards open the vault; 1 card alone opens nothing.</li>
+        <li><b>3 wallet map cards</b>, one kept with each key card. The map lets a wallet find your vault. It cannot spend.</li>
+        <li><b>20 receive cards.</b> Each holds one address. Give one to whoever is sending you bitcoin, then tick it off. Print more any time.</li>
+        <li><b>A map sheet</b> saying where everything is kept, and a <b>recovery guide</b> saying how to open the vault, with or without 3keys.</li>
+        <li><b>Extra safe vaults</b> also get a <b>passphrase</b> for each key card, written in a sealed passphrase letter.</li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h2>What you need</h2>
+      <ul>
+        <li>A device that stays offline while you make the keys: an old phone, a guest profile you remove afterwards, or a computer started from a Tails USB stick.</li>
+        <li>A printer, or just paper and a pen.</li>
+        <li>3 safe places, far enough apart that one fire or burglary only reaches one: for example home, a family member, a bank box.</li>
+        <li>About 20 minutes.</li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h2>The steps</h2>
+      <ol>
+        <li><b>Make the vault.</b> Print the blank key cards, then copy each key's 12 words onto its card by hand.</li>
+        <li><b>Print the kit:</b> wallet map cards, receive cards, map sheet, recovery guide.</li>
+        <li><b>Check your cards.</b> Enter each card's words. The page proves each card opens this vault, before any money goes in.</li>
+        <li><b>Hide the 3 key cards</b> in 3 different places, each with its wallet map card.</li>
+        <li><b>Fill it.</b> Send bitcoin to receive card #1, tick it, and next time use #2.</li>
+        <li><b>Open it once, when you need it.</b> With any 2 key cards, sweep everything to your own wallet. The vault is then empty and retired. To save again, make a new one.</li>
+      </ol>
+    </div>
+    <div class="panel">
+      <h2>The rules that keep it safe</h2>
+      <ul>
+        <li>Never photograph the words, type them into a website, or keep them on a phone or in the cloud.</li>
+        <li>Never keep 2 key cards in the same place.</li>
+        <li>Nobody genuine will ever ask for your words. Anyone who does is a thief.</li>
+        <li>Losing 1 card is fine: sweep with the other 2 into a new vault, soon.</li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h2>If 3keys disappears</h2>
+      <p>A 3keys vault is a standard Bitcoin 2-of-3 multisig wallet. Sparrow, Electrum or Bitcoin Core can open it with 2 key cards and the wallet map. The recovery guide in your kit has the steps. You never depend on this website.</p>
+    </div>
+    <div class="row"><button data-act="startCreate">Create a vault</button><button class="ghost" data-act="home">Back</button></div>`,
+
   home: () => `
     <h1>A paper vault for your bitcoin</h1>
     <p>Three key cards. Any two open the vault. Twenty receive cards to fill it. One way out: sweep everything to your own wallet.</p>
+    <p><a href="#" data-act="goAbout"><b>New here? How 3keys works</b></a> <span class="muted">(5 minutes to read)</span></p>
     <div class="panel">
       <b>Before you start</b>
       <p class="muted">Create and check your cards on a device that will <b>never go online again</b>, or that you will wipe afterwards: an old phone you factory-reset when done, or a computer started from a Tails USB stick. On most Android phones the easiest way is a <b>guest profile</b>: switch to Guest, do everything there, then remove the guest, which erases everything it held. Save this page to it, turn on airplane mode, and open it in a private window with no extensions. It never connects to the internet, and will warn you while you are online.</p>
@@ -181,6 +240,7 @@ const VIEWS = {
         <button data-act="printDoc" data-doc="receive">Receive cards #1–20</button>
         <button data-act="printDoc" data-doc="map">Map sheet</button>
         <button data-act="printDoc" data-doc="guide">Recovery guide</button>
+        ${hasPassphrases() ? '<button data-act="printDoc" data-doc="letter">Passphrase letter</button>' : ''}
       </div>
       ${S.printed ? '' : '<div class="row"><button class="ghost" data-act="printDoc" data-doc="blank">Blank key cards (3)</button><span class="muted">spares, for a clean copy</span></div>'}
       <div class="row"><button class="ghost" data-act="printDoc" data-doc="all">Print everything</button>
@@ -320,7 +380,7 @@ const CREATE = {
   cards: () => `
     <h2>Have 3 blank key cards in front of you</h2>
     <p>Each key's 12 words go straight onto its card, by hand, as the key is made. So the cards come first. They are blank: nothing secret is printed.</p>
-    <div class="row"><button data-act="printDoc" data-doc="blank">Print 3 blank key cards</button></div>
+    <div class="row"><button data-act="printDoc" data-doc="blank">${S.c.quick ? 'Print 3 blank key cards' : 'Print 3 blank key cards and the passphrase letter'}</button></div>
     ${nameField()}
     <p class="muted">No printer? Use 3 pieces of paper. Write "Key 1 of 3", "Key 2 of 3", "Key 3 of 3" at the top of each and number 12 lines. Card or thick paper lasts longer.</p>
     <div class="row"><button data-act="cardsReady">I have 3 blank key cards</button></div>`,
@@ -385,6 +445,7 @@ function finishKey() {
   c.pass = null;
   if (c.keys.length === 3) {
     S.map = V.walletMap(c.keys);
+    S.born = vaultBorn();
     S.multi = c.single;
     S.c = null;
     return go('created');
@@ -459,16 +520,34 @@ function mapCards(map) {
   return `<div class="sheet">${card(1)}${card(2)}${card(3)}</div>`;
 }
 
+const bornText = () => (S.born?.date ? `${S.born.date}${S.born.height ? `, around block ${S.born.height.toLocaleString('en')} (estimated from the device clock)` : ''}` : '');
+
+// Passphrase letter: handwritten, sealed, kept away from every key card. Printed blank with the blank key cards
+// (the passphrases are written into it while the keys are made) and again with the kit.
+const hasPassphrases = () => !S.printed && S.mode !== 'quick';
+function passLetter(map) {
+  const fp = map ? named(V.walletFingerprint(map)) : '__________';
+  const line = (l) => `<div style="height:.5in"><b style="width:1.9in;display:inline-block;white-space:nowrap">${l}</b></div>`;
+  return `<div class="sheet doc">
+    <h2>Passphrase letter · wallet ${fp}</h2>
+    <p><b>Secret.</b> Seal this letter and keep it where <b>no key card</b> is kept: with a solicitor, with your will, or in a separate safe box. The passphrases alone open nothing. With 2 key cards, they open the vault.</p>
+    <div class="lines">${line('Key 1 passphrase')}${line('Key 2 passphrase')}${line('Key 3 passphrase')}</div>
+    <p>Write each passphrase exactly, dashes included. Each one only works with its own key card.</p>
+    <h3>For whoever opens this letter</h3>
+    <p>You also need 2 of the 3 key cards and the wallet map (the QR on the wallet map cards). The map sheet says where they are, and the recovery guide says what to do.</p>
+  </div>`;
+}
+
 function mapSheet(map) {
   const fp = V.walletFingerprint(map);
-  const line = (l) => `<div><b style="width:2.1in;display:inline-block;white-space:nowrap">${l}</b></div>`;
+  const line = (l, v = '') => `<div><b style="width:2.1in;display:inline-block;white-space:nowrap">${l}</b>${v ? esc(v) : ''}</div>`;
   return `<div class="sheet doc">
     <h2>3keys map · wallet ${named(fp)}</h2>
     <p>No secrets on this sheet. Keep it away from the key cards. Give it to the person who would inherit.</p>
     <h3>Where things are</h3>
-    <div class="lines">${line('Key 1')}${line('Key 2')}${line('Key 3')}${line('Passphrase letter')}${line('Receive cards')}</div>
+    <div class="lines">${line('Key 1')}${line('Key 2')}${line('Key 3')}${hasPassphrases() ? line('Passphrase letter') : ''}${line('Receive cards')}</div>
     <h3>Record</h3>
-    <div class="lines">${line('Set up on')}${line('Cards checked on')}${line('Receive batches printed')}${line('Swept on / to')}</div>
+    <div class="lines">${line('Set up on', bornText())}${line('Cards checked on')}${line('Receive batches printed')}${line('Swept on / to')}</div>
     <h3>If something goes wrong</h3>
     <p>Lost one key card: nothing is lost. Sweep with the other two into a new vault.<br>
     To open the vault: any 2 key cards, their passphrases, and the wallet map (the QR on any wallet map card).<br>
@@ -486,6 +565,7 @@ function guideSheet(map) {
     <p>Open the 3keys page offline, choose Sweep, and follow the steps with any two key cards and their passphrases.</p>
     <h3>Without 3keys (Sparrow Wallet)</h3>
     <p>New wallet → Multi Signature, 2 of 3, Native Segwit (P2WSH). For two keystores: New or Imported Software Wallet → Mnemonic Words (BIP39), enter the card's 12 words, add its passphrase, derivation m/48'/${coin}'/0'/2'. For the third: xPub / Watch Only, using that key's xpub from the wallet map below. The wallet's addresses must match your receive cards. Then send everything to your own wallet.</p>
+    ${S.born?.date ? `<h3>When it was made</h3><p>${esc(bornText())}. A recovery wallet that asks for a start date (Bitcoin Core's rescan, for example) can start from a week before this.</p>` : ''}
     <h3>Wallet map (output descriptor)</h3>
     <div class="map">${esc(map)}</div>
     <p style="font-size:9pt">Each key: [fingerprint/48h/${coin}h/0h/2h]xpub. Key 1, 2 and 3 appear in that order.</p>
@@ -493,17 +573,17 @@ function guideSheet(map) {
 }
 
 // The kit printed after creation. Key cards are printed blank BEFORE creation (doc 'blank').
-const DOCS = { mapcards: mapCards, receive: (m) => receiveSheet(m, 0), map: mapSheet, guide: guideSheet };
+const DOCS = { mapcards: mapCards, receive: (m) => receiveSheet(m, 0), map: mapSheet, guide: guideSheet, letter: passLetter };
 const EXTRA_DOCS = {
-  blank: () => keySheets({ passphrase: S.mode !== 'quick' }),
+  blank: () => keySheets({ passphrase: S.mode !== 'quick' }) + (S.mode !== 'quick' ? passLetter(null) : ''),
   filled: (map) => keySheets({ words: S.printed, passphrase: false, map }),
 };
 
 // The printed kit's key cards carry the wallet map QR themselves, so it needs no separate wallet map cards.
 function kitDocs() {
-  if (!S.printed) return Object.values(DOCS);
-  const { mapcards, ...rest } = DOCS;
-  return [EXTRA_DOCS.filled, ...Object.values(rest)];
+  const { mapcards, letter, ...rest } = DOCS;
+  if (S.printed) return [EXTRA_DOCS.filled, ...Object.values(rest)];
+  return hasPassphrases() ? Object.values(DOCS) : [mapcards, ...Object.values(rest)];
 }
 
 function printDoc(doc) {
@@ -547,7 +627,8 @@ const ACT = {
     S.c.step = 'mode';
     go('create');
   },
-  goMulti: () => { S.net = val('net') || S.net; S.one = null; go('multi'); },
+  goAbout: () => go('about'),
+  goMulti: () => { S.net = val('net') || S.net; S.one = null; S.mode = null; S.printed = null; go('multi'); },
   startChain: () => { S.map = null; S.c = newKeyState(0, [], false, true); go('create'); },
   continueChain: async () => {
     const file = document.getElementById('setupfile').files[0];
@@ -582,6 +663,7 @@ const ACT = {
       keys.push(k);
     }
     S.map = V.walletMap(keys);
+    S.born = vaultBorn();
     S.multi = true;
     S.cmb = null;
     go('created');
@@ -595,6 +677,7 @@ const ACT = {
       // Everything made here and printed: for learning the process, never for real money.
       S.printed = [0, 1, 2].map(() => V.newMnemonic(''));
       S.map = V.walletMap(S.printed.map((w) => V.keyFromMnemonic(w, '', S.net)));
+      S.born = vaultBorn();
       S.multi = false;
       S.c = null;
       return go('created');
@@ -722,7 +805,7 @@ const ACT = {
     a.download = 'signed-sweep.txt';
     a.click();
   },
-  startRefill: () => { S.refillFirst = null; go('refill'); },
+  startRefill: () => { S.born = null; S.refillFirst = null; go('refill'); }, // a wallet map alone does not say when the vault was made
   printRefill: () => {
     const map = val('map').trim();
     const b = Number(val('batch'));

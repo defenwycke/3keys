@@ -9,9 +9,11 @@ Fill it like a piggy bank, hide the keys like treasure, open it with any 2 of 3.
 |---|---|---|
 | Key card ×3 | printed blank BEFORE creation; 12 handwritten BIP39 words, "Key n of 3", handwritten wallet fingerprint and Key ID | **Yes** (words) |
 | Wallet map card ×3 | printed with the kit, one kept with each key card: wallet map QR, wallet fingerprint, all 3 Key IDs | No |
-| Passphrase ×3 | one per key, generated (4 random words), memorised + one sealed letter kept away from all key cards | **Yes** |
+| Passphrase ×3 | one per key (Extra safe only), generated (4 random words), memorised + written in the passphrase letter | **Yes** |
+| Passphrase letter | printed blank with the blank key cards (filled in while the keys are made) and again with the kit: 3 labelled lines, sealed, kept where no key card is | **Yes** (once filled) |
 | Receive card ×20 per batch | one address (QR + text, grouped by 4), number, wallet fingerprint, "used on ___ / amount ___" | No, private |
 | Vault name (optional) | a label of up to 24 characters printed next to the wallet fingerprint on every printed item; not part of the keys or wallet map, changeable and reprintable any time | No |
+| Vault birthday | set-up date (dd.mm.yyyy) on the map sheet and recovery guide; for real bitcoin also the block height estimated from the device clock (an offline device cannot ask the network), so a recovery rescan knows where to start | No |
 | Map sheet | where each key lives, where the passphrase letter is, setup date, batches printed, "swept on ___" | No |
 | Recovery guide | how to sweep with 3keys, and **without** it (Sparrow / Electrum / Bitcoin Core) | No |
 
@@ -120,5 +122,7 @@ passphrases are 4 BIP39 words). "Use my keyboard instead" for a made-up passphra
 
 QR scanning (`web/scan.js`): every code field on both pages has "Scan QR": live camera via getUserMedia, or "take a
 photo" (file input with capture) where a saved page cannot use the camera live. Used only for public codes.
+
+Version: `package.json` version is built into both pages (header and footer, which points to SHA256SUMS). "How 3keys works": a plain explainer inside the offline page (works offline), linked from the home screen.
 
 Not built yet: Sparrow cross-check of the recovery guide, reproducible build + signed release, test on real phones (Android Chrome, iPhone Safari) opening the saved file.

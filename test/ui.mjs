@@ -28,6 +28,11 @@ const blocked = await page.evaluate(() => fetch('https://example.com').then(() =
 check('CSP blocks network access (fetch fails)', blocked);
 errors.length = 0; // the blocked probe logs an expected CSP error
 
+const version = JSON.parse((await import('node:fs')).readFileSync('package.json', 'utf8')).version;
+check('version shown on the page', (await page.textContent('.brand')).includes(`v${version}`) && await page.isVisible('text=Check this file against SHA256SUMS'), version);
+await page.click('[data-act=goAbout]');
+check('"How 3keys works" explainer opens from the home screen', await page.isVisible('text=How 3keys works') && await page.isVisible('text=If 3keys disappears'));
+await page.click('.row [data-act=home]');
 await page.selectOption('#net', 'regtest');
 await page.click('[data-act=startCreate]');
 check('create starts with a choice: Quick, Extra safe, Printed practice kit', await page.isVisible('[data-act=mode][data-m=quick]') && await page.isVisible('[data-act=mode][data-m=safe]') && await page.isEnabled('[data-act=mode][data-m=printed]'));
@@ -35,6 +40,7 @@ await page.click('[data-act=mode][data-m=safe]');
 check('create starts with blank key cards, before any words', await page.isVisible('text=Have 3 blank key cards in front of you') && !(await page.$('#rolls')));
 await page.click('[data-act=printDoc][data-doc=blank]');
 check('blank key cards: 3 cards, no QR, nothing secret', (await page.$$eval('#print .kcard', (c) => c.length)) === 3 && (await page.$$eval('#print svg', (s) => s.length)) === 0);
+check('extra safe: the blank passphrase letter prints with the blank key cards', (await page.textContent('#print')).includes('Passphrase letter · wallet __________'));
 check('print also shows the pages on screen, with what to do if printing is blocked', await page.isVisible('#print .kcard') && await page.isVisible('text=No print window?'));
 await page.click('[data-pact=close]');
 check('closing the on-screen pages clears them', (await page.$$eval('#print .kcard', (c) => c.length)) === 0);
@@ -79,6 +85,9 @@ await page.fill('#vname', 'Vault <A>');
 await page.click('[data-act=printDoc][data-doc=all]');
 const named = await page.textContent('#print');
 check('vault name printed next to the fingerprint (escaped)', named.includes(`Vault <A> · ${V.walletFingerprint(map)}`) && !(await page.$('#print a')));
+const d = new Date(); const today = `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`;
+check('kit includes the passphrase letter, with the wallet on it', named.includes(`Passphrase letter · wallet Vault <A> · ${V.walletFingerprint(map)}`));
+check('vault birthday: set-up date on the map sheet and in the recovery guide', named.includes(`Set up on${today}`) && named.includes('When it was made'), today);
 await page.click('[data-pact=close]');
 await page.click('[data-act=preview]');
 const svgs = await page.$$eval('#print svg', (s) => s.length);
@@ -199,6 +208,11 @@ for (let k = 0; k < 3; k++) {
 check('quick: no passphrase step, vault ready after 3 cards', await page.isVisible('text=Your vault is ready'));
 const qmap = V.walletMap(quick.map((w) => V.keyFromMnemonic(w, '', 'regtest')));
 check('quick: wallet = the 3 cards with no passphrase', (await page.textContent('.fp')).trim() === V.walletFingerprint(qmap));
+await page.click('[data-act=goPrint]');
+check('quick: no passphrase letter to print', !(await page.$('[data-act=printDoc][data-doc=letter]')));
+await page.click('[data-act=printDoc][data-doc=all]');
+check('quick: kit has no passphrase letter', !(await page.textContent('#print')).includes('Passphrase letter'));
+await page.click('[data-pact=close]');
 await page.click('[data-act=startCheck]');
 await page.click('[data-act=loadMap]');
 await page.fill('#words', quick[2]);

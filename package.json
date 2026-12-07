@@ -1,6 +1,6 @@
 {
   "name": "3keys",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "description": "Free offline 2-of-3 multisig paper vault for Bitcoin",
   "scripts": {
     "test": "node test/dice.mjs && node test/e2e.mjs && node build.mjs && node test/ui.mjs && node test/scan.mjs && node test/sweep-ui.mjs",
