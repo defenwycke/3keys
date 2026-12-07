@@ -115,7 +115,39 @@ await page.fill('#words', cards[1].words);
 await page.fill('#pass', 'wrong passphrase');
 await page.click('[data-act=checkKey]');
 check('wrong passphrase is refused', await page.isVisible('text=do not open this vault'));
-for (const n of [2, 3, 1]) {
+check('after a wrong passphrase the words stay, ready for the passphrase again', (await page.inputValue('#words')) === cards[1].words && (await page.inputValue('#pass')) === '' && (await page.$eval('.wordpad', (p) => p.dataset.target)) === 'pass');
+// On-page word keyboard: enter card 1 by tapping letters only (the phone keyboard is never used).
+async function padType(text) {
+  for (const word of text.split(/[ -]/)) {
+    const field = await page.$eval('.wordpad', (p) => p.dataset.target);
+    const id = field === 'words' ? '#words' : '#pass';
+    const before = (await page.inputValue(id)).split(/[\s-]+/).filter(Boolean).length;
+    for (const c of word) {
+      await page.click(`.wordpad [data-wp=key][data-c="${c}"]`);
+      if ((await page.inputValue(id)).split(/[\s-]+/).filter(Boolean).length > before) break;
+    }
+    if ((await page.inputValue(id)).split(/[\s-]+/).filter(Boolean).length === before) await page.click(`.wordpad [data-wp=pick][data-w="${word}"]`);
+  }
+}
+await page.fill('#words', '');
+await page.click('.wordpad [data-wp=tab][data-t=words]');
+check('word fields never open the phone keyboard', (await page.getAttribute('#words', 'inputmode')) === 'none' && (await page.getAttribute('#pass', 'inputmode')) === 'none');
+await page.click('.wordpad [data-wp=key][data-c="q"]');
+const qnext = await page.$$eval('.wordpad [data-wp=key]:not([disabled])', (b) => b.map((x) => x.dataset.c).join(''));
+check('keyboard only allows letters that lead to a real word (q → u)', qnext === 'u', qnext);
+await page.click('.wordpad [data-wp=back]');
+for (const c of 'ze') await page.click(`.wordpad [data-wp=key][data-c="${c}"]`);
+const zsugg = await page.$$eval('.wordpad [data-wp=pick]', (b) => b.map((x) => x.dataset.w).join(' '));
+await page.click('.wordpad [data-wp=key][data-c="b"]');
+check('suggestions while several words fit, entered once only one fits (z,e → zebra zero; b → zebra)', zsugg === 'zebra zero' && (await page.inputValue('#words')) === 'zebra', zsugg);
+await page.click('.wordpad [data-wp=undo]');
+await padType(cards[0].words);
+check('after 12 words the keyboard moves on to the passphrase', (await page.$eval('.wordpad', (p) => p.dataset.target)) === 'pass' && (await page.inputValue('#words')) === cards[0].words);
+await padType(cards[0].pass);
+check('passphrase entered on the keyboard', (await page.inputValue('#pass')) === cards[0].pass);
+await page.click('[data-act=checkKey]');
+check('a card entered only on the on-page keyboard checks out', await page.isVisible('text=This is Key 1 of 3'));
+for (const n of [2, 3]) {
   await page.fill('#words', cards[n - 1].words.toUpperCase() + '  ');
   await page.fill('#pass', cards[n - 1].pass);
   await page.click('[data-act=checkKey]');

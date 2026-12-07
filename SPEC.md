@@ -112,6 +112,12 @@ refuses a code in the wrong box and a duplicate key).
 reads it live under its own CSP (camera stopped after the read); a photo of a wallet map is read; an address QR
 `bitcoin:BCRT1…?amount=…` becomes the plain lower-case address; zero network requests.
 
+On-page word keyboard (`web/wordpad.js`), on Check and Sweep: words and passphrase are entered by tapping the page's own
+letter keys, so the phone's keyboard (third-party keyboard apps, autocorrect, typing history) never sees them; the fields
+carry `inputmode="none"`. Letters that cannot lead to a BIP39 word are disabled, a word is entered as soon as only one fits
+(at most 4 letters), suggestions show while 6 or fewer fit; after 12 words it moves to the passphrase (generated
+passphrases are 4 BIP39 words). "Use my keyboard instead" for a made-up passphrase. A failed check keeps the 12 words.
+
 QR scanning (`web/scan.js`): every code field on both pages has "Scan QR": live camera via getUserMedia, or "take a
 photo" (file input with capture) where a saved page cannot use the camera live. Used only for public codes.
 

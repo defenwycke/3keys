@@ -98,3 +98,20 @@ td, th { border-bottom: 1px solid var(--line); padding: 6px 4px; text-align: lef
 .bars div { display: grid; grid-template-columns: 1.4em minmax(0, 1fr) 2.4em; align-items: center; gap: 8px; font-size: 13px; }
 .bars i { display: block; height: 10px; background: var(--ink); min-width: 2px; }
 .bars b { text-align: right; font-weight: 400; color: var(--muted); }
+/* on-page word keyboard */
+.wordpad { border: 2px solid var(--ink); padding: 12px; margin-top: 14px; background: #fff; }
+.wp-tabs { display: flex; gap: 6px; }
+.wp-tabs button { flex: 1; min-height: 40px; padding: 4px 8px; font-size: 14px; }
+.wp-list { display: flex; flex-wrap: wrap; gap: 4px 12px; min-height: 2.2em; margin: 10px 0 6px; font-size: 15px; }
+.wp-list span { white-space: nowrap; }
+.wp-list i { font-style: normal; color: var(--muted); font-size: 11px; margin-right: 3px; }
+.wp-cur b { animation: blink 1s steps(1) infinite; font-weight: 400; }
+@keyframes blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .wp-cur b { animation: none; } }
+.wp-sugg { display: flex; flex-wrap: wrap; gap: 6px; min-height: 44px; align-items: center; }
+.wp-sugg button { min-height: 40px; padding: 4px 12px; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.wp-sugg p { margin: 0; }
+.wp-keys { display: grid; gap: 5px; margin: 8px 0 2px; }
+.wp-keys div { display: flex; justify-content: center; gap: 4px; }
+.wp-keys button { flex: 0 1 2.6em; min-width: 0; min-height: 44px; padding: 0; font-size: 17px; background: #fff; color: var(--ink); }
+.wp-keys button:disabled { opacity: 0.2; }

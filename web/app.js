@@ -2,6 +2,7 @@
 import * as V from '../src/vault.js';
 import encodeQR from 'qr';
 import { scanButton } from './scan.js';
+import { wordPad, refreshPads } from './wordpad.js';
 
 const NET_LABEL = { mainnet: 'Bitcoin', testnet: 'Testnet / Signet (practice)', regtest: 'Regtest (developers)' };
 const MIN_ROLLS = 50; // 50 rolls of a d6 ~ 129 bits
@@ -51,6 +52,16 @@ function render() {
   S.err = '';
   const f = app.querySelector('[autofocus]');
   if (f) f.focus();
+  if (S.keep) {
+    // A failed check or signature keeps what was entered, so 12 words need not be tapped in again.
+    const k = S.keep;
+    S.keep = null;
+    const w = document.getElementById('words'), p = document.getElementById('pass'), pad = app.querySelector('.wordpad');
+    if (w) w.value = k.words;
+    if (p) p.value = k.pass;
+    if (pad && k.passWrong) pad.dataset.target = 'pass';
+  }
+  refreshPads(app);
 }
 
 function go(screen) {
@@ -202,9 +213,10 @@ const VIEWS = {
     ${done < 3 ? `<div class="panel">
       <h2>Check a key card</h2>
       <label for="words">The 12 words on the card</label>
-      <textarea id="words" autocomplete="off" autocapitalize="off" spellcheck="false" autofocus></textarea>
+      <textarea id="words" inputmode="none" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
       <label for="pass">Its passphrase <span class="muted">(leave empty for a Quick vault)</span></label>
-      <input id="pass" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <input id="pass" type="password" inputmode="none" autocomplete="off" autocapitalize="off" spellcheck="false">
+      ${wordPad('words', 'pass')}
       ${k.msg ? `<p class="${k.msgOk ? 'ok' : 'bad'}">${esc(k.msg)}</p>` : ''}
       <div class="row"><button data-act="checkKey">Check this card</button></div>
     </div>` : ''}
@@ -273,9 +285,10 @@ const VIEWS = {
         <h2>Key card ${n} of 2</h2>
         ${w.signedBy.length ? `<p class="ok">Key ${w.signedBy[0]} signed. Now any other key card.</p>` : '<p>Any key card. Its words and passphrase stay on this offline device and are forgotten after signing.</p>'}
         <label for="words">The 12 words on the card</label>
-        <textarea id="words" autocomplete="off" autocapitalize="off" spellcheck="false" autofocus></textarea>
+        <textarea id="words" inputmode="none" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
         <label for="pass">Its passphrase <span class="muted">(leave empty for a Quick vault)</span></label>
-        <input id="pass" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <input id="pass" type="password" inputmode="none" autocomplete="off" autocapitalize="off" spellcheck="false">
+      ${wordPad('words', 'pass')}
         <div class="row"><button data-act="signKey">Sign with this card</button><button class="ghost" data-act="home">Cancel</button></div>
       </div>`;
     }
@@ -641,10 +654,10 @@ const ACT = {
   checkKey: () => {
     const k = S.chk;
     const words = V.normalizeWords(val('words'));
-    if (!V.isValidMnemonic(words)) { k.msg = 'Those are not 12 valid words. Check the spelling of each word.'; k.msgOk = false; return render(); }
+    if (!V.isValidMnemonic(words)) { k.msg = 'Those are not 12 valid words. Check the spelling of each word.'; k.msgOk = false; S.keep = { words: val('words'), pass: val('pass') }; return render(); }
     const key = V.keyFromMnemonic(words, val('pass'), S.net);
     const pos = V.keyPosition(k.map, key, S.net);
-    if (!pos) { k.msg = 'This card and passphrase do not open this vault. Most often the passphrase is wrong, or it belongs to another key.'; k.msgOk = false; }
+    if (!pos) { k.msg = 'This card and passphrase do not open this vault. Most often the passphrase is wrong, or it belongs to another key.'; k.msgOk = false; S.keep = { words: val('words'), pass: '', passWrong: true }; }
     else {
       if (!k.verified.includes(pos)) k.verified.push(pos);
       k.verified.sort();
@@ -686,10 +699,10 @@ const ACT = {
   signKey: () => {
     const w = S.sw;
     const words = V.normalizeWords(val('words'));
-    if (!V.isValidMnemonic(words)) { S.err = 'Those are not 12 valid words. Check the spelling of each word.'; return render(); }
+    if (!V.isValidMnemonic(words)) { S.err = 'Those are not 12 valid words. Check the spelling of each word.'; S.keep = { words: val('words'), pass: val('pass') }; return render(); }
     const key = V.keyFromMnemonic(words, val('pass'), S.net);
     const pos = V.keyPosition(w.map, key, S.net);
-    if (!pos) { S.err = 'This card and passphrase do not open this vault. Most often the passphrase is wrong.'; return render(); }
+    if (!pos) { S.err = 'This card and passphrase do not open this vault. Most often the passphrase is wrong.'; S.keep = { words: val('words'), pass: '', passWrong: true }; return render(); }
     if (w.signedBy.includes(pos)) { S.err = `Key ${pos} has already signed. Use one of the other two cards.`; return render(); }
     w.psbt = V.signSweep(w.psbt, key, w.map, S.net);
     w.signedBy.push(pos);
