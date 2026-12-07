@@ -59,6 +59,11 @@ td, th { border-bottom: 1px solid var(--line); padding: 6px 4px; text-align: lef
 .rcard .n { font-size: 15pt; font-weight: 700; }
 .rcard .a { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 8.5pt; line-height: 1.35; word-spacing: 0.2em; }
 .rcard .u { margin-top: auto; font-size: 8pt; color: #44403c; }
+.mcard { width: 7in; height: 3in; padding: 0.2in; display: flex; gap: 0.25in; }
+.mcard .q { width: 2.6in; flex-shrink: 0; }
+.mcard .t { display: flex; flex-direction: column; gap: 8px; font-size: 10.5pt; }
+.mcard .n { font-size: 20pt; font-weight: 700; }
+.mcard .ids { margin-top: auto; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 9.5pt; line-height: 1.5; }
 /* key cards: 7 x 4.5 in, 2 per page */
 .kcard { width: 7in; height: 4.5in; padding: 0.3in; display: flex; flex-direction: column; gap: 0.12in; margin-bottom: 0.4in; font-size: 10pt; }
 .kcard .pill { background: #1c1917; color: #fff; padding: 4px 10px; font-size: 10pt; letter-spacing: 0.06em; }

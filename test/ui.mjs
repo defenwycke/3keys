@@ -126,6 +126,73 @@ for (let k = 0; k < 2; k++) {
   if (k === 0) check('dice only carries on to the next key', await page.isChecked('#diceonly'));
 }
 
+// ---- 3 devices: each makes one key in its own browser context, a 4th combines the public parts.
+async function device() {
+  const ctx = await browser.newContext();
+  const p = await ctx.newPage();
+  p.on('pageerror', (e) => errors.push(e.message));
+  p.on('request', (r) => { if (!r.url().startsWith('file:') && !r.url().startsWith('data:')) requests.push(r.url()); });
+  await p.goto('file://' + resolve('dist/paper-vault.html'));
+  await p.selectOption('#net', 'regtest');
+  await p.click('[data-act=goMulti]');
+  return p;
+}
+const multi = [];
+for (const n of [1, 2, 3]) {
+  const p = await device();
+  await p.selectOption('#keyn', String(n));
+  await p.click('[data-act=startOneKey]');
+  await p.check('#diceonly');
+  const rolls = Array.from({ length: 50 }, () => 1 + Math.floor(Math.random() * 6)).join('');
+  await p.fill('#rolls', rolls);
+  await p.click('#userolls');
+  const w = (await p.$$eval('.words div', (ds) => ds.map((d) => d.lastChild.textContent))).join(' ');
+  await p.check('#wrote');
+  await p.click('[data-act=wroteWords]');
+  const asked = await p.$$eval('input[id^=w]', (is) => is.map((i) => Number(i.id.slice(1))));
+  for (const i of asked) await p.fill('#w' + i, w.split(' ')[i]);
+  await p.click('[data-act=confirmWords]');
+  const pass = (await p.textContent('.pass')).trim();
+  await p.click('[data-act=keepPass]');
+  await p.fill('#pc', pass);
+  await p.click('[data-act=confirmPass]');
+  const code = await p.inputValue('#keycode');
+  const svg = await p.$eval('.panel svg', (s) => s.outerHTML);
+  multi.push({ words: w, pass, code, svg, page: p });
+  await p.context().close();
+}
+const mk = multi.map((m) => V.keyFromMnemonic(m.words, m.pass, 'regtest'));
+check('each device shows only a public key code', multi.every((m, i) => m.code === `PVKEY1;key=${i + 1};net=regtest;[${mk[i].origin}]${mk[i].xpub}`));
+check('key code holds no secret', multi.every((m) => !/prv|PRV/.test(m.code) && !m.code.includes(m.words.split(' ')[0] + ' ')));
+
+const comb = await device();
+await comb.click('[data-act=startCombine]');
+await comb.fill('#kc1', multi[0].code);
+await comb.fill('#kc2', multi[0].code);
+await comb.fill('#kc3', multi[2].code);
+await comb.click('[data-act=combine]');
+check('combine refuses a code in the wrong box', await comb.isVisible('text=was made as Key 1'));
+await comb.fill('#kc2', multi[1].code.replace('PVKEY1;key=2;net=regtest;', '')); // bare [origin]xpub works too
+await comb.fill('#kc3', multi[0].code.replace('PVKEY1;key=1;net=regtest;', ''));
+await comb.click('[data-act=combine]');
+check('combine refuses the same key twice', await comb.isVisible('text=same key as an earlier one'));
+await comb.fill('#kc3', multi[2].code);
+await comb.click('[data-act=combine]');
+const map3 = V.walletMap(mk);
+check('combined wallet map = map from the 3 cards', (await comb.textContent('.fp')).trim() === V.walletFingerprint(map3), V.walletFingerprint(map3));
+await comb.click('[data-act=goPrint]');
+await comb.click('[data-act=preview]');
+const mapQrs = await comb.$$eval('#print .q svg', (s) => s.length);
+check('3-device kit prints wallet map cards, not key cards', !(await comb.$('#print .kcard')) && (await comb.isVisible('text=Keep with Key card 3')), `${mapQrs} QR codes`);
+await comb.click('[data-act=startCheck]');
+await comb.click('[data-act=loadMap]');
+for (const n of [1, 2, 3]) {
+  await comb.fill('#words', multi[n - 1].words);
+  await comb.fill('#pass', multi[n - 1].pass);
+  await comb.click('[data-act=checkKey]');
+}
+check('every card from the 3 devices opens the combined vault', await comb.isVisible('text=All three cards open this vault'));
+
 check('no page errors', errors.length === 0, errors.join(' | '));
 check('zero network requests', requests.length === 0, requests.join(' '));
 await browser.close();

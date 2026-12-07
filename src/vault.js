@@ -311,6 +311,40 @@ export function newPassphrase(machine = randomBytes(8)) {
   return out.join('-');
 }
 
+// ---------- one key per device ----------
+// A key's PUBLIC part, carried from the device that made it to the device that combines the three:
+// PVKEY1;key=<1|2|3>;net=<network>;[<fingerprint>/48h/<coin>h/0h/2h]<xpub>
+// It holds no secret: it can make addresses, never spend.
+
+export function keyCode(key, n, network) {
+  return `PVKEY1;key=${n};net=${network};[${key.origin}]${key.xpub}`;
+}
+
+const ORIGIN_RE = /^\[([0-9a-f]{8})\/48h\/(\d)h\/0h\/2h\]([1-9A-HJ-NP-Za-km-z]{100,120})$/;
+
+// Accepts a PVKEY1 code or a bare [origin]xpub. Returns { n (or null), fingerprint, origin, xpub }.
+export function parseKeyCode(text, network) {
+  const t = text.trim().replace(/\s+/g, '');
+  let n = null;
+  let body = t;
+  if (t.startsWith('PVKEY1;')) {
+    const f = Object.fromEntries(t.split(';').slice(1, 3).map((p) => p.split('=')));
+    if (!/^[123]$/.test(f.key || '')) throw new Error('key code: bad key number');
+    if (f.net !== network) throw new Error(`this key was made for ${f.net}, not ${network}`);
+    n = Number(f.key);
+    body = t.split(';').slice(3).join(';');
+  }
+  const m = ORIGIN_RE.exec(body);
+  if (!m) throw new Error('not a Paper Vault key code');
+  const net = NETWORKS[network];
+  if (Number(m[2]) !== net.coin) throw new Error('this key is for another network');
+  let hd;
+  try { hd = HDKey.fromExtendedKey(m[3], net.versions); } catch { throw new Error('the public key in this code is damaged or for another network'); }
+  if (hd.privateKey) throw new Error('that is a PRIVATE key: never share it');
+  if (hd.depth !== 4) throw new Error('unexpected key depth');
+  return { n, fingerprint: parseInt(m[1], 16), origin: body.slice(1, body.indexOf(']')), xpub: m[3] };
+}
+
 // Which cosigner of the wallet map is this key? 1-based position in the map, or 0.
 export function keyPosition(map, key, network) {
   const parsed = parseWalletMap(map, network);
