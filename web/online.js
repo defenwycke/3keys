@@ -1,0 +1,190 @@
+// Paper Vault ONLINE helper. It never asks for key words or passphrases.
+// It does two things: find the vault's deposits and write a sweep code; broadcast a signed sweep.
+import * as V from '../src/vault.js';
+import encodeQR from 'qr';
+
+const SERVERS = {
+  mainnet: 'https://mempool.space/api',
+  testnet: 'https://mempool.space/signet/api',
+  regtest: 'http://127.0.0.1:3002',
+};
+const NET_LABEL = { mainnet: 'Bitcoin', testnet: 'Testnet / Signet (practice)', regtest: 'Regtest (developers)' };
+const GAP = 20;
+
+const S = { tab: 'prepare', net: 'mainnet', server: SERVERS.mainnet, map: '', batch: 1, dest: '', found: null, feeRate: null, code: '', err: '', busy: '', txid: '' };
+const app = document.getElementById('app');
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const val = (id) => (document.getElementById(id) || {}).value || '';
+const group4 = (a) => a.match(/.{1,4}/g).join(' ');
+const btcAmt = (sats) => (Number(sats) / 1e8).toFixed(8);
+
+function render() {
+  app.innerHTML = `
+  <div class="bar"><span class="brand">PAPER VAULT · ONLINE HELPER</span><span class="status on">NEVER TYPE KEY WORDS HERE</span></div>
+  <p class="muted">This page only reads the public blockchain. Your key cards are used in the offline page, never here.</p>
+  <div class="row"><button class="${S.tab === 'prepare' ? '' : 'ghost'}" data-act="tab" data-tab="prepare">1 · Prepare sweep</button>
+  <button class="${S.tab === 'broadcast' ? '' : 'ghost'}" data-act="tab" data-tab="broadcast">3 · Broadcast</button></div>
+  ${S.err ? `<div class="panel warn"><span class="bad">${esc(S.err)}</span></div>` : ''}
+  ${S.busy ? `<div class="panel"><b>${esc(S.busy)}</b></div>` : ''}
+  ${S.tab === 'prepare' ? prepare() : broadcast()}`;
+  S.err = '';
+}
+
+function serverFields() {
+  return `<label for="net">Network</label>
+    <select id="net">${Object.keys(NET_LABEL).map((n) => `<option value="${n}" ${n === S.net ? 'selected' : ''}>${esc(NET_LABEL[n])}</option>`).join('')}</select>
+    <label for="server">Blockchain server (Esplora API)</label>
+    <input id="server" class="mono" value="${esc(S.server)}">
+    <p class="muted">Your own node's Esplora server is the most private choice. A public server learns which addresses are yours.</p>`;
+}
+
+function prepare() {
+  if (S.code) {
+    return `<div class="panel">
+      <h2>Sweep code ready</h2>
+      <p>Take it to the offline page: <b>Sweep</b>. It holds no secrets.</p>
+      ${S.code.length <= 1100 ? `<div style="max-width:320px">${encodeQR(S.code, 'svg', { ecc: 'low' })}</div>` : ''}
+      <textarea id="code" class="mono" readonly style="min-height:120px">${esc(S.code)}</textarea>
+      <div class="row"><button data-act="copy" data-src="code">Copy</button><button class="ghost" data-act="download" data-src="code" data-name="sweep-code.txt">Save as file</button>
+      <button class="ghost" data-act="restart">Start again</button></div>
+    </div>`;
+  }
+  const f = S.found;
+  return `<div class="panel">
+    ${serverFields()}
+    <label for="map">Wallet map</label>
+    <textarea id="map" class="mono" placeholder="wsh(sortedmulti(2,…))#…">${esc(S.map)}</textarea>
+    <label for="batch">Receive batches printed</label>
+    <input id="batch" type="number" min="1" max="50" value="${S.batch}">
+    <div class="row"><button data-act="find">Find deposits</button></div>
+  </div>
+  ${f ? `<div class="panel">
+    <h2>${f.utxos.length} deposit${f.utxos.length === 1 ? '' : 's'} · ${btcAmt(f.total)} BTC</h2>
+    <p class="muted">Wallet <b class="mono">${f.wallet}</b> · checked receive cards #1–${f.scanned}</p>
+    <table>${f.utxos.map((u) => `<tr><td>Card #${u.index + 1}</td><td class="mono">${btcAmt(u.amount)} BTC</td><td class="muted">${u.confirmed ? 'confirmed' : 'unconfirmed'}</td></tr>`).join('')}</table>
+    ${f.utxos.length ? `
+    <label for="dest">Send everything to (your own wallet's address)</label>
+    <input id="dest" class="mono" value="${esc(S.dest)}" autocomplete="off" spellcheck="false">
+    <label for="fee">Fee rate (sat/vB)</label>
+    <input id="fee" type="number" min="1" step="0.1" value="${S.feeRate ?? ''}">
+    <p class="muted">Estimated size ${V.sweepVsize(f.utxos.length)} vB.</p>
+    <div class="row"><button data-act="make">Make sweep code</button></div>` : '<p>Nothing to sweep yet.</p>'}
+  </div>` : ''}`;
+}
+
+function broadcast() {
+  return `<div class="panel">
+    ${serverFields()}
+    <label for="hex">Signed sweep (from the offline page)</label>
+    <textarea id="hex" class="mono" style="min-height:120px"></textarea>
+    <div class="row"><button data-act="send">Broadcast</button></div>
+    ${S.txid ? `<p class="ok">Sent. Transaction id:</p><p class="mono addr">${esc(S.txid)}</p><p>Once it confirms, run <b>Find deposits</b> again: it must show nothing left. Then the vault is retired: write "Swept on" on your map sheet.</p>` : ''}
+  </div>`;
+}
+
+function readServer() {
+  S.net = val('net') || S.net;
+  S.server = (val('server') || S.server).trim().replace(/\/+$/, '');
+}
+
+async function getJSON(path) {
+  const r = await fetch(S.server + path);
+  if (!r.ok) throw new Error(`server answered ${r.status} for ${path}`);
+  return r.json();
+}
+
+// Scan receive cards batch by batch: at least the printed batches, then until a whole batch is unused.
+async function findDeposits() {
+  const map = S.map;
+  const utxos = [];
+  let from = 0;
+  for (;;) {
+    const addrs = V.addresses(map, S.net, from, GAP);
+    const stats = await Promise.all(addrs.map(async (a) => {
+      const info = await getJSON(`/address/${a.address}`);
+      const used = info.chain_stats.tx_count + info.mempool_stats.tx_count > 0;
+      const list = used ? await getJSON(`/address/${a.address}/utxo`) : [];
+      return { a, used, list };
+    }));
+    for (const s of stats) for (const u of s.list) {
+      utxos.push({ txid: u.txid, vout: u.vout, amount: BigInt(u.value), index: s.a.index, confirmed: !!(u.status && u.status.confirmed) });
+    }
+    from += GAP;
+    if (from >= S.batch * GAP && !stats.some((s) => s.used)) break;
+    if (from > 2000) break;
+  }
+  utxos.sort((x, y) => x.index - y.index);
+  let feeRate = null;
+  try {
+    const est = await getJSON('/fee-estimates');
+    feeRate = Math.max(1, Math.ceil((est['6'] ?? est['3'] ?? est['1'] ?? 2) * 10) / 10);
+  } catch { feeRate = 2; }
+  return { utxos, total: utxos.reduce((t, u) => t + u.amount, 0n), wallet: V.walletFingerprint(map), scanned: from, feeRate };
+}
+
+const ACT = {
+  tab: (el) => { S.tab = el.dataset.tab; render(); },
+  restart: () => { S.code = ''; S.found = null; render(); },
+  find: async () => {
+    readServer();
+    S.map = val('map').trim();
+    S.batch = Math.max(1, Number(val('batch')) || 1);
+    try { V.parseWalletMap(S.map, S.net); } catch (e) { S.err = e.message; return render(); }
+    S.busy = 'Looking up your receive cards…';
+    S.found = null;
+    render();
+    try {
+      S.found = await findDeposits();
+      S.feeRate = S.found.feeRate;
+    } catch (e) { S.err = 'Could not reach the server: ' + e.message; }
+    S.busy = '';
+    render();
+  },
+  make: () => {
+    const f = S.found;
+    S.dest = val('dest').trim();
+    const rate = Number(val('fee'));
+    if (!(rate >= 1)) { S.err = 'Fee rate must be at least 1 sat/vB.'; return render(); }
+    S.feeRate = rate;
+    try {
+      const built = V.buildSweep(S.map, S.net, f.utxos, S.dest, { feeRate: rate });
+      S.code = V.encodeSweepCode({ network: S.net, wallet: f.wallet, destination: S.dest, fee: built.fee, utxos: f.utxos });
+    } catch (e) { S.err = /address|Address|bech32|checksum|prefix/i.test(e.message) ? 'That address is not valid for ' + NET_LABEL[S.net] + '.' : e.message; }
+    render();
+  },
+  copy: async (el) => {
+    try { await navigator.clipboard.writeText(val(el.dataset.src)); el.textContent = 'Copied'; } catch { document.getElementById(el.dataset.src).select(); }
+  },
+  download: (el) => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([val(el.dataset.src)], { type: 'text/plain' }));
+    a.download = el.dataset.name;
+    a.click();
+  },
+  send: async () => {
+    readServer();
+    const hex = val('hex').trim().toLowerCase();
+    if (!/^[0-9a-f]+$/.test(hex)) { S.err = 'That is not a signed transaction.'; return render(); }
+    S.busy = 'Broadcasting…';
+    render();
+    try {
+      const r = await fetch(S.server + '/tx', { method: 'POST', body: hex });
+      const text = await r.text();
+      if (!r.ok) throw new Error(text);
+      S.txid = text.trim();
+    } catch (e) { S.err = 'Broadcast failed: ' + e.message; }
+    S.busy = '';
+    render();
+  },
+};
+
+app.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-act]');
+  if (!el || el.disabled) return;
+  Promise.resolve().then(() => ACT[el.dataset.act](el)).catch((err) => { S.err = err.message; S.busy = ''; render(); });
+});
+app.addEventListener('change', (e) => {
+  if (e.target.id === 'net') { S.map = val('map') || S.map; S.net = e.target.value; S.server = SERVERS[S.net]; S.found = null; render(); }
+});
+
+render();

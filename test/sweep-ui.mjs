@@ -1,0 +1,146 @@
+// Full sweep through both built pages, against a real Bitcoin Core regtest node:
+// online helper finds deposits (its Esplora calls are answered from Core) -> sweep code ->
+// offline page rebuilds, shows destination, signs with keys 3 and 1 -> online helper broadcasts -> Core mines it.
+import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync, readdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { chromium } from 'playwright-core';
+import * as V from '../src/vault.js';
+
+const BITCOIND = process.env.BITCOIND || `${process.env.HOME}/dev/projects/bitcoin/build/bin/bitcoind`;
+const NET = 'regtest';
+const PORT = 19000 + Math.floor(Math.random() * 1000);
+const dir = mkdtempSync(join(tmpdir(), 'pv-sweep-'));
+let failures = 0;
+const check = (name, ok, extra = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra ? '  ' + extra : ''}`); if (!ok) failures++; };
+
+const node = spawn(BITCOIND, ['-regtest', `-datadir=${dir}`, `-rpcport=${PORT}`, `-port=${PORT + 1000}`, '-listen=0',
+  '-rpcuser=pv', '-rpcpassword=pv', '-fallbackfee=0.0002', '-printtoconsole=0'], { stdio: 'ignore' });
+async function rpc(method, params = [], wallet) {
+  const r = await fetch(`http://127.0.0.1:${PORT}/${wallet ? 'wallet/' + wallet : ''}`, {
+    method: 'POST', headers: { Authorization: 'Basic ' + Buffer.from('pv:pv').toString('base64') },
+    body: JSON.stringify({ jsonrpc: '1.0', id: 1, method, params }),
+  });
+  const j = await r.json();
+  if (j.error) throw new Error(`${method}: ${j.error.message}`);
+  return j.result;
+}
+
+const cache = `${process.env.HOME}/.cache/ms-playwright`;
+const shell = readdirSync(cache).filter((d) => d.startsWith('chromium_headless_shell')).sort().pop();
+const browser = await chromium.launch({ executablePath: join(cache, shell, 'chrome-headless-shell-linux64', 'chrome-headless-shell') });
+
+try {
+  for (let i = 0; ; i++) { try { await rpc('getblockchaininfo'); break; } catch { if (i > 100) throw new Error('no bitcoind'); await new Promise((r) => setTimeout(r, 200)); } }
+
+  const cards = [1, 2, 3].map((n) => ({ words: V.newMnemonic(), pass: `alpha-bravo-charlie-${n}` }));
+  const map = V.walletMap(cards.map((c) => V.keyFromMnemonic(c.words, c.pass, NET)));
+  const addrs = V.addresses(map, NET, 0, 40).map((a) => a.address);
+
+  await rpc('createwallet', ['miner']);
+  await rpc('createwallet', ['receiver']);
+  const mineTo = await rpc('getnewaddress', [], 'miner');
+  await rpc('generatetoaddress', [101, mineTo]);
+  // deposits on card #2, #5 and #23 (batch 2): the helper must keep scanning past batch 1
+  for (const [i, amt] of [[1, 0.3], [4, 0.02], [22, 0.7]]) await rpc('sendtoaddress', [addrs[i], amt], 'miner');
+  await rpc('generatetoaddress', [1, mineTo]);
+  const dest = await rpc('getnewaddress', ['', 'bech32'], 'receiver');
+
+  // ---- online helper: answer its Esplora calls from Core
+  const online = await browser.newPage();
+  let scanQueue = Promise.resolve(); // Core runs one scantxoutset at a time
+  await online.route('http://127.0.0.1:3002/**', async (route) => {
+    const url = new URL(route.request().url());
+    const parts = url.pathname.split('/').filter(Boolean);
+    const json = (o) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(o), headers: { 'access-control-allow-origin': '*' } });
+    if (parts[0] === 'fee-estimates') return json({ 6: 3 });
+    if (parts[0] === 'tx' && route.request().method() === 'POST') {
+      try { return route.fulfill({ status: 200, body: await rpc('sendrawtransaction', [route.request().postData()]), headers: { 'access-control-allow-origin': '*' } }); }
+      catch (e) { return route.fulfill({ status: 400, body: e.message, headers: { 'access-control-allow-origin': '*' } }); }
+    }
+    if (parts[0] === 'address') {
+      const scan = await (scanQueue = scanQueue.catch(() => {}).then(() => rpc('scantxoutset', ['start', [`addr(${parts[1]})`]])));
+      const utxos = scan.unspents.map((u) => ({ txid: u.txid, vout: u.vout, value: Math.round(u.amount * 1e8), status: { confirmed: true } }));
+      if (parts[2] === 'utxo') return json(utxos);
+      return json({ chain_stats: { tx_count: utxos.length }, mempool_stats: { tx_count: 0 } });
+    }
+    return route.fulfill({ status: 404, body: 'not found' });
+  });
+  await online.goto('file://' + resolve('dist/paper-vault-online.html'));
+  check('online helper never asks for words', (await online.$$('input[type=password]')).length === 0);
+  await online.selectOption('#net', 'regtest');
+  await online.fill('#map', map);
+  await online.click('[data-act=find]');
+  await online.waitForSelector('text=3 deposits', { timeout: 30000 });
+  check('helper finds all 3 deposits, including one on card #23', await online.isVisible('text=Card #23'));
+  await online.fill('#dest', dest);
+  await online.click('[data-act=make]');
+  const code = await online.inputValue('#code');
+  check('helper writes a sweep code', code.startsWith('PVSWEEP1;net=regtest'), `${code.length} chars`);
+
+  // ---- offline page: rebuild, review, sign with two cards
+  const offline = await browser.newPage();
+  const offlineRequests = [];
+  offline.on('request', (r) => { if (!/^(file|data|blob):/.test(r.url())) offlineRequests.push(r.url()); });
+  const errors = [];
+  offline.on('pageerror', (e) => errors.push(e.message));
+  await offline.goto('file://' + resolve('dist/paper-vault.html'));
+  await offline.selectOption('#net', 'regtest');
+  await offline.click('[data-act=startSweep]');
+  await offline.fill('#map', map);
+  await offline.fill('#code', code);
+  await offline.click('[data-act=readSweep]');
+  const shownDest = (await offline.textContent('.panel.warn .mono[style]')).replace(/\s/g, '');
+  check('offline page shows the destination', shownDest === dest, shownDest);
+  check('offline page shows 3 deposits, 1.02 BTC', await offline.isVisible('text=3 deposits, 1.02000000 BTC'));
+  await offline.click('[data-act=reviewOk]');
+  check('signing waits until the address is confirmed', await offline.isVisible('text=Check the address on your own wallet first'));
+  await offline.check('#addrok');
+  await offline.click('[data-act=reviewOk]');
+
+  await offline.fill('#words', cards[2].words);
+  await offline.fill('#pass', 'not-the-passphrase');
+  await offline.click('[data-act=signKey]');
+  check('wrong passphrase refused at signing', await offline.isVisible('text=do not open this vault'));
+  await offline.fill('#words', cards[2].words);
+  await offline.fill('#pass', cards[2].pass);
+  await offline.click('[data-act=signKey]');
+  await offline.fill('#words', cards[2].words);
+  await offline.fill('#pass', cards[2].pass);
+  await offline.click('[data-act=signKey]');
+  check('the same card cannot sign twice', await offline.isVisible('text=Key 3 has already signed'));
+  await offline.fill('#words', cards[0].words);
+  await offline.fill('#pass', cards[0].pass);
+  await offline.click('[data-act=signKey]');
+  const hex = await offline.inputValue('#hex');
+  check('signed by keys 3 and 1', await offline.isVisible('text=Signed by keys 3 and 1'));
+  const [accept] = await rpc('testmempoolaccept', [[hex]]);
+  check('Core accepts the signed sweep', accept.allowed, accept['reject-reason'] || `vsize ${accept.vsize}`);
+  check('offline page made zero network requests', offlineRequests.length === 0, offlineRequests.join(' '));
+  check('offline page: no errors', errors.length === 0, errors.join(' | '));
+
+  // ---- online helper: broadcast
+  await online.click('[data-act=tab][data-tab=broadcast]');
+  await online.selectOption('#net', 'regtest');
+  await online.fill('#hex', hex);
+  await online.click('[data-act=send]');
+  await online.waitForSelector('text=Sent. Transaction id', { timeout: 15000 });
+  await rpc('generatetoaddress', [1, mineTo]);
+  const got = await rpc('getreceivedbyaddress', [dest, 1], 'receiver');
+  const fee = 102000000 - Math.round(got * 1e8);
+  check('broadcast, mined, money arrived', got > 1.019 && got < 1.02, `${got} BTC, fee ${fee} sats`);
+  const left = await rpc('scantxoutset', ['start', [{ desc: map, range: 59 }]]);
+  check('vault is empty', left.unspents.length === 0);
+} catch (e) {
+  console.error(e);
+  failures++;
+} finally {
+  await browser.close();
+  try { await rpc('stop'); } catch {}
+  await new Promise((r) => setTimeout(r, 1500));
+  node.kill();
+  rmSync(dir, { recursive: true, force: true });
+}
+console.log(failures ? `\n${failures} FAILED` : '\nALL PASSED');
+process.exit(failures ? 1 : 0);

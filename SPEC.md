@@ -37,7 +37,13 @@ All key handling happens in the **offline** single HTML file (network blocked by
 5. **Sweep** (the only exit, retires the vault).
    1. *Prepare* (online, no keys): wallet map → find funded addresses up to last batch + 20 → one-output transaction to the user's own wallet address → unsigned PSBT as QR.
    2. *Sign* (offline): scan PSBT, enter 2 cards + passphrases, show destination + amount + fee, sign, signed transaction as QR.
-   3. *Broadcast* (online).
+   3. *Broadcast* (online), then *Find deposits* again: it must show nothing left.
+
+   The sweep code (`PVSWEEP1;net=…;wallet=…;to=…;fee=…;in=txid:vout:sats:index,…`, ~330 chars for 3 deposits) carries
+   no scripts or keys: the offline page rebuilds the whole transaction from its own wallet map. A lying helper can
+   (a) give a wrong destination: caught by checking it on the user's own wallet screen; (b) lie about an amount or
+   index: the signature commits to both, so the transaction is invalid, money cannot move; (c) leave a deposit out:
+   caught by the re-scan after broadcast. v1 signs both keys on the same offline device, one after the other.
 
 ## 4. Threats
 
@@ -63,5 +69,9 @@ and a sweep signed by each key pair is accepted and mined by Core.
 the page runs under its own CSP, `fetch` is blocked, zero network requests, Create → print → Check works,
 printed addresses match, and the printed QR codes scan back to the wallet map / address.
 
-Not built yet: Sweep screens (prepare online / sign offline / broadcast), camera QR scanning, dice-only mode
+`test/sweep-ui.mjs` runs the whole sweep through both built pages against Core regtest (helper's Esplora calls answered
+from Core): deposits incl. batch 2 found, address check enforced, wrong passphrase and repeated card refused,
+signed offline, broadcast, mined, vault empty, offline page made zero network requests.
+
+Not built yet: camera QR scanning, dice-only mode
 with an independent check, Sparrow cross-check of the recovery guide, reproducible-build + signed release.

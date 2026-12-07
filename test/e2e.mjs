@@ -93,7 +93,11 @@ try {
   check('Core finds all 3 deposits from the wallet map', utxos.length === 3 && utxos.every((u) => u.index !== undefined));
 
   const dest = await rpc('getnewaddress', [], 'receiver');
-  const sweep = V.buildSweep(map, NET, utxos, dest, 2);
+  const code = V.encodeSweepCode({ network: NET, wallet: V.walletFingerprint(map), destination: dest,
+    fee: Math.ceil(V.sweepVsize(utxos.length, false) * 2), utxos });
+  const req = V.decodeSweepCode(code);
+  check('sweep code round-trips', req.utxos.length === 3 && req.destination === dest, `${code.length} chars`);
+  const sweep = V.buildSweep(map, NET, req.utxos, req.destination, { fee: req.fee });
   const shown = V.describeSweep(sweep.psbt, NET);
   check('signer shows one destination, the right amount and fee',
     shown.destination === dest && shown.amount === sweep.amount && shown.fee === sweep.fee,

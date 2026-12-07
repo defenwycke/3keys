@@ -124,7 +124,7 @@ export function sweepVsize(nInputs, destIsP2wsh = true) {
 
 // Step 1 (online, no keys): every funded vault coin -> ONE output to the user's own wallet.
 // utxos: [{ txid, vout, amount (sats, bigint|number), index (address index) }]
-export function buildSweep(map, network, utxos, destination, feeRate) {
+export function buildSweep(map, network, utxos, destination, { feeRate, fee: fixedFee } = {}) {
   if (!utxos.length) throw new Error('nothing to sweep');
   const parsed = parseWalletMap(map, network);
   const net = NETWORKS[network];
@@ -143,10 +143,41 @@ export function buildSweep(map, network, utxos, destination, feeRate) {
     });
   }
   const destScript = btc.OutScript.encode(btc.Address(net.btc).decode(destination));
-  const fee = BigInt(Math.ceil(sweepVsize(utxos.length, destScript.length === 34) * feeRate));
+  const fee = fixedFee !== undefined
+    ? BigInt(fixedFee)
+    : BigInt(Math.ceil(sweepVsize(utxos.length, destScript.length === 34) * feeRate));
   if (total - fee < 546n) throw new Error('balance too small to sweep at this fee rate');
   tx.addOutputAddress(destination, total - fee, net.btc);
   return { psbt: tx.toPSBT(), total, fee, amount: total - fee };
+}
+
+// ---------- sweep code: the short text the online page hands to the offline signer ----------
+// PVSWEEP1;net=<network>;wallet=<fingerprint>;to=<address>;fee=<sats>;in=<txid>:<vout>:<sats>:<index>,...
+// The signer rebuilds the full transaction from ITS OWN wallet map, so the code carries no scripts or keys.
+// A lie about an amount or index makes the signature invalid (segwit signs both), it cannot redirect money.
+
+export function encodeSweepCode({ network, wallet, destination, fee, utxos }) {
+  const ins = utxos.map((u) => `${u.txid}:${u.vout}:${BigInt(u.amount)}:${u.index}`).join(',');
+  return `PVSWEEP1;net=${network};wallet=${wallet};to=${destination};fee=${BigInt(fee)};in=${ins}`;
+}
+
+export function decodeSweepCode(text) {
+  const t = text.trim().replace(/\s+/g, '');
+  const parts = t.split(';');
+  if (parts[0] !== 'PVSWEEP1') throw new Error('not a Paper Vault sweep code');
+  const f = Object.fromEntries(parts.slice(1).map((p) => [p.slice(0, p.indexOf('=')), p.slice(p.indexOf('=') + 1)]));
+  if (!NETWORKS[f.net]) throw new Error('sweep code: unknown network');
+  if (!/^[0-9A-F]{8}$/.test(f.wallet || '')) throw new Error('sweep code: bad wallet fingerprint');
+  if (!/^\d+$/.test(f.fee || '')) throw new Error('sweep code: bad fee');
+  const utxos = (f.in || '').split(',').filter(Boolean).map((s) => {
+    const m = /^([0-9a-f]{64}):(\d+):(\d+):(\d+)$/.exec(s);
+    if (!m) throw new Error('sweep code: bad input');
+    return { txid: m[1], vout: Number(m[2]), amount: BigInt(m[3]), index: Number(m[4]) };
+  });
+  if (!utxos.length) throw new Error('sweep code: nothing to sweep');
+  if (new Set(utxos.map((u) => u.txid + ':' + u.vout)).size !== utxos.length) throw new Error('sweep code: repeated input');
+  btc.Address(NETWORKS[f.net].btc).decode(f.to); // throws on a bad or wrong-network address
+  return { network: f.net, wallet: f.wallet, destination: f.to, fee: BigInt(f.fee), utxos };
 }
 
 // What the offline signer shows before signing: one destination, amount, fee.
@@ -159,6 +190,7 @@ export function describeSweep(psbt, network) {
   const out = tx.getOutput(0);
   return {
     inputs: tx.inputsLength,
+    total,
     destination: btc.Address(net.btc).encode(btc.OutScript.decode(out.script)),
     amount: out.amount,
     fee: total - out.amount,

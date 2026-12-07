@@ -21,6 +21,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const val = (id) => (document.getElementById(id) || {}).value || '';
 const qr = (text, ecc = 'medium') => encodeQR(text, 'svg', { ecc });
 const group4 = (a) => a.match(/.{1,4}/g).join(' ');
+const btc = (sats) => (Number(sats) / 1e8).toFixed(8);
 const pickThree = () => {
   const all = [...Array(12).keys()];
   const out = [];
@@ -72,7 +73,7 @@ const VIEWS = {
       <button data-act="startCreate">Create a new vault<small>Make 3 key cards and print your kit</small></button>
       <button class="ghost" data-act="startCheck">Check my cards<small>Prove every card opens this vault, before you fund it</small></button>
       <button class="ghost" data-act="startRefill">More receive cards<small>Print the next 20 from the wallet map. No keys needed</small></button>
-      <button class="ghost" disabled>Sweep<small>Coming next</small></button>
+      <button class="ghost" data-act="startSweep">Sweep<small>Empty the vault into your own wallet with any 2 key cards</small></button>
     </div>`,
 
   create: () => {
@@ -168,6 +169,61 @@ const VIEWS = {
       <div class="row"><button data-act="printRefill">Print</button><button class="ghost" data-act="home">Back</button></div>
       ${S.refillFirst ? `<p>Same wallet? Address #1 of this map is <span class="mono addr">${esc(group4(S.refillFirst))}</span>: it must match your receive card #1.</p>` : ''}
     </div>`,
+
+  sweep: () => {
+    const w = S.sw;
+    if (w.step === 'load') {
+      return `<h1>Sweep</h1>
+      <p>Step 2 of 3. Step 1 happened on the online helper, which gave you a sweep code. Step 3 is broadcasting what this page signs.</p>
+      <div class="panel">
+        <label for="map">Wallet map</label>
+        <textarea id="map" class="mono" placeholder="wsh(sortedmulti(2,…))#…">${esc(S.map || '')}</textarea>
+        <label for="code">Sweep code</label>
+        <textarea id="code" class="mono" placeholder="PVSWEEP1;…"></textarea>
+        <label for="codefile" style="font-weight:400">or open the sweep code file</label>
+        <input id="codefile" type="file" accept=".txt,text/plain">
+        <div class="row"><button data-act="readSweep">Read</button><button class="ghost" data-act="home">Back</button></div>
+      </div>`;
+    }
+    const i = w.info;
+    const head = `<h1>Sweep</h1>
+      <div class="panel ${w.step === 'review' ? 'warn' : ''}">
+        <p>Everything in wallet <b class="mono">${V.walletFingerprint(w.map)}</b> goes to:</p>
+        <p class="mono" style="font-size:20px;word-break:break-all">${esc(group4(i.destination))}</p>
+        <table>
+          <tr><td>From</td><td>${i.inputs} deposit${i.inputs === 1 ? '' : 's'}, ${btc(i.total)} BTC</td></tr>
+          <tr><td>Fee</td><td>${btc(i.fee)} BTC (${(Number(i.fee) / V.sweepVsize(i.inputs)).toFixed(1)} sat/vB)</td></tr>
+          <tr><td><b>Arrives</b></td><td><b>${btc(i.amount)} BTC</b></td></tr>
+        </table>
+        ${w.feeWarn ? `<p class="bad">${esc(w.feeWarn)}</p>` : ''}
+      </div>`;
+    if (w.step === 'review') {
+      return head + `<div class="panel">
+        <p><b>Check the address above on your own wallet's screen</b> (your hardware wallet or wallet app, where you created it). Every character. Malware on another computer can change an address; it cannot change what your own wallet shows you.</p>
+        <label style="font-weight:400"><input type="checkbox" id="addrok" style="width:auto"> The address matches my own wallet, character by character</label>
+        <div class="row"><button data-act="reviewOk">Continue to signing</button><button class="ghost" data-act="home">Cancel</button></div>
+      </div>`;
+    }
+    if (w.step === 'key') {
+      const n = w.signedBy.length + 1;
+      return head + `<div class="panel">
+        <h2>Key card ${n} of 2</h2>
+        ${w.signedBy.length ? `<p class="ok">Key ${w.signedBy[0]} signed. Now any other key card.</p>` : '<p>Any key card. Its words and passphrase stay on this offline device and are forgotten after signing.</p>'}
+        <label for="words">The 12 words on the card</label>
+        <textarea id="words" autocomplete="off" autocapitalize="off" spellcheck="false" autofocus></textarea>
+        <label for="pass">Its passphrase</label>
+        <input id="pass" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <div class="row"><button data-act="signKey">Sign with this card</button><button class="ghost" data-act="home">Cancel</button></div>
+      </div>`;
+    }
+    return head + `<div class="panel">
+      <h2>Signed by keys ${w.signedBy.join(' and ')}</h2>
+      <p>Take this to the online helper: <b>Broadcast</b>. It holds no secrets, and it can only send to the address above.</p>
+      ${w.hex.length <= 1800 ? `<div style="max-width:340px">${qr(w.hex.toUpperCase(), 'low')}</div>` : ''}
+      <textarea id="hex" class="mono" readonly style="min-height:120px">${esc(w.hex)}</textarea>
+      <div class="row"><button data-act="copyHex">Copy</button><button class="ghost" data-act="saveHex">Save as file</button><button class="ghost" data-act="home">Done</button></div>
+    </div>`;
+  },
 };
 
 // ---------------- create flow ----------------
@@ -390,6 +446,57 @@ const ACT = {
     }
     render();
   },
+  startSweep: () => { S.sw = { step: 'load' }; go('sweep'); },
+  readSweep: async () => {
+    const map = val('map').trim();
+    const file = document.getElementById('codefile').files[0];
+    const code = file ? await file.text() : val('code');
+    V.parseWalletMap(map, S.net);
+    const req = V.decodeSweepCode(code);
+    if (req.network !== S.net) throw new Error(`This sweep code is for ${NET_LABEL[req.network]}. Choose that network on the home screen.`);
+    if (req.wallet !== V.walletFingerprint(map)) throw new Error('This sweep code was made for a different wallet map.');
+    // Rebuild the whole transaction from our own wallet map: the code only names coins, amount and destination.
+    const built = V.buildSweep(map, S.net, req.utxos, req.destination, { fee: req.fee });
+    const info = V.describeSweep(built.psbt, S.net);
+    const rate = Number(info.fee) / V.sweepVsize(info.inputs);
+    let feeWarn = '';
+    if (Number(info.fee) * 20 > Number(info.total)) feeWarn = 'The fee is more than 5% of the vault. Make sure that is what you want.';
+    if (rate > 500) feeWarn = `The fee rate is very high (${rate.toFixed(0)} sat/vB). Make a new sweep code with a lower fee unless you are sure.`;
+    S.map = map;
+    S.sw = { step: 'review', map, psbt: built.psbt, info, feeWarn, signedBy: [] };
+    render();
+  },
+  reviewOk: () => {
+    if (!document.getElementById('addrok').checked) { S.err = 'Check the address on your own wallet first, then tick the box.'; return render(); }
+    S.sw.step = 'key';
+    render();
+  },
+  signKey: () => {
+    const w = S.sw;
+    const words = V.normalizeWords(val('words'));
+    if (!V.isValidMnemonic(words)) { S.err = 'Those are not 12 valid words. Check the spelling of each word.'; return render(); }
+    const key = V.keyFromMnemonic(words, val('pass'), S.net);
+    const pos = V.keyPosition(w.map, key, S.net);
+    if (!pos) { S.err = 'This card and passphrase do not open this vault. Most often the passphrase is wrong.'; return render(); }
+    if (w.signedBy.includes(pos)) { S.err = `Key ${pos} has already signed. Use one of the other two cards.`; return render(); }
+    w.psbt = V.signSweep(w.psbt, key, w.map, S.net);
+    w.signedBy.push(pos);
+    if (w.signedBy.length === 2) {
+      w.hex = V.finalizeSweep(w.psbt);
+      w.psbt = null;
+      w.step = 'done';
+    }
+    render();
+  },
+  copyHex: async (el) => {
+    try { await navigator.clipboard.writeText(S.sw.hex); el.textContent = 'Copied'; } catch { document.getElementById('hex').select(); }
+  },
+  saveHex: () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([S.sw.hex], { type: 'text/plain' }));
+    a.download = 'signed-sweep.txt';
+    a.click();
+  },
   startRefill: () => { S.refillFirst = null; go('refill'); },
   printRefill: () => {
     const map = val('map').trim();
@@ -407,7 +514,7 @@ const ACT = {
 app.addEventListener('click', (e) => {
   const el = e.target.closest('[data-act]');
   if (!el || el.disabled) return;
-  try { ACT[el.dataset.act](el); } catch (err) { S.err = err.message; render(); }
+  Promise.resolve().then(() => ACT[el.dataset.act](el)).catch((err) => { S.err = err.message; render(); });
 });
 
 app.addEventListener('input', (e) => {
