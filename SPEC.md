@@ -97,8 +97,15 @@ vault empty, offline page made zero network requests.
 
 `test/dice.mjs`: dice-only words match a from-scratch BIP39 in Python (hashlib only) for 42 roll strings; the word list
 hash equals the official BIP39 english.txt; official BIP39 vectors pass. `test/ui.mjs` also drives dice-only creation,
-and 3-device creation (3 separate browser contexts make one key each, a 4th combines: wrong box and duplicate key
-refused, combined map equals the map rebuilt from the cards, all 3 cards check out).
+and each-key-on-its-own-device creation (3 browser contexts pass the setup code along: repeat key refused, the code sets
+the network, the Key 3 device's map equals the map rebuilt from the cards, all 3 cards check out; Combine fallback
+refuses a code in the wrong box and a duplicate key).
 
-Not built yet: camera QR scanning (needed to move key codes between offline phones without typing), Sparrow
-cross-check of the recovery guide, reproducible-build + signed release.
+`test/scan.mjs`: QR scanning in the built pages: Chromium's fake camera plays a video of a setup code and the page
+reads it live under its own CSP (camera stopped after the read); a photo of a wallet map is read; an address QR
+`bitcoin:BCRT1…?amount=…` becomes the plain lower-case address; zero network requests.
+
+QR scanning (`web/scan.js`): every code field on both pages has "Scan QR": live camera via getUserMedia, or "take a
+photo" (file input with capture) where a saved page cannot use the camera live. Used only for public codes.
+
+Not built yet: Sparrow cross-check of the recovery guide, reproducible build + signed release, test on real phones (Android Chrome, iPhone Safari) opening the saved file.

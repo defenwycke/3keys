@@ -2,6 +2,7 @@
 // It does two things: find the vault's deposits and write a sweep code; broadcast a signed sweep.
 import * as V from '../src/vault.js';
 import encodeQR from 'qr';
+import { scanButton } from './scan.js';
 
 const SERVERS = {
   mainnet: 'https://mempool.space/api',
@@ -55,6 +56,7 @@ function prepare() {
     ${serverFields()}
     <label for="map">Wallet map</label>
     <textarea id="map" class="mono" placeholder="wsh(sortedmulti(2,…))#…">${esc(S.map)}</textarea>
+        ${scanButton('map')}
     <label for="batch">Receive batches printed</label>
     <input id="batch" type="number" min="1" max="50" value="${S.batch}">
     <div class="row"><button data-act="find">Find deposits</button></div>
@@ -66,6 +68,7 @@ function prepare() {
     ${f.utxos.length ? `
     <label for="dest">Send everything to (your own wallet's address)</label>
     <input id="dest" class="mono" value="${esc(S.dest)}" autocomplete="off" spellcheck="false">
+    ${scanButton('dest')}
     <label for="fee">Fee rate (sat/vB)</label>
     <input id="fee" type="number" min="1" step="0.1" value="${S.feeRate ?? ''}">
     <p class="muted">Estimated size ${V.sweepVsize(f.utxos.length)} vB.</p>
@@ -78,6 +81,7 @@ function broadcast() {
     ${serverFields()}
     <label for="hex">Signed sweep (from the offline page)</label>
     <textarea id="hex" class="mono" style="min-height:120px"></textarea>
+        ${scanButton('hex')}
     <div class="row"><button data-act="send">Broadcast</button></div>
     ${S.txid ? `<p class="ok">Sent. Transaction id:</p><p class="mono addr">${esc(S.txid)}</p><p>Once it confirms, run <b>Find deposits</b> again: it must show nothing left. Then the vault is retired: write "Swept on" on your map sheet. If it stays unconfirmed because fees rose, use <b>Raise fee</b>.</p>` : ''}
   </div>`;
@@ -90,6 +94,7 @@ function bump() {
     <p class="muted">Paste the sweep code the stuck sweep was signed from. The new code spends the same deposits to the same address with a higher fee; once signed and broadcast, it replaces the stuck one.</p>
     <label for="oldcode">Earlier sweep code</label>
     <textarea id="oldcode" class="mono" style="min-height:100px">${esc(S.oldCode || S.code)}</textarea>
+        ${scanButton('oldcode')}
     <label for="bumpfee">New fee rate (sat/vB)</label>
     <input id="bumpfee" type="number" min="1" step="0.1" value="${S.bumpRate ?? ''}">
     <div class="row"><button data-act="bump">Make new sweep code</button></div>

@@ -1,6 +1,7 @@
 // Paper Vault offline page. No network: the page's Content-Security-Policy blocks every connection.
 import * as V from '../src/vault.js';
 import encodeQR from 'qr';
+import { scanButton } from './scan.js';
 
 const NET_LABEL = { mainnet: 'Bitcoin', testnet: 'Testnet / Signet (practice)', regtest: 'Regtest (developers)' };
 const MIN_ROLLS = 50; // 50 rolls of a d6 ~ 129 bits
@@ -65,7 +66,7 @@ const VIEWS = {
     <p>Three key cards. Any two open the vault. Twenty receive cards to fill it. One way out: sweep everything to your own wallet.</p>
     <div class="panel">
       <b>Before you start</b>
-      <p class="muted">Create and check your cards on a device that will <b>never go online again</b>, or that you will wipe afterwards: an old phone you factory-reset when done, or a computer started from a Tails USB stick. Save this page to it, turn on airplane mode, and open it in a private window with no extensions. It never connects to the internet, and will warn you while you are online.</p>
+      <p class="muted">Create and check your cards on a device that will <b>never go online again</b>, or that you will wipe afterwards: an old phone you factory-reset when done, or a computer started from a Tails USB stick. On most Android phones the easiest way is a <b>guest profile</b>: switch to Guest, do everything there, then remove the guest, which erases everything it held. Save this page to it, turn on airplane mode, and open it in a private window with no extensions. It never connects to the internet, and will warn you while you are online.</p>
       <label for="net">Network</label>
       <select id="net">${Object.keys(NET_LABEL).map((n) => `<option value="${n}" ${n === S.net ? 'selected' : ''}>${esc(NET_LABEL[n])}</option>`).join('')}</select>
     </div>
@@ -100,6 +101,7 @@ const VIEWS = {
     <div class="panel">
       <h2>Next device: continue from a setup code</h2>
       <textarea id="setup" class="mono" style="min-height:80px" placeholder="PVSETUP1;…"></textarea>
+        ${scanButton('setup')}
       <input id="setupfile" type="file" accept=".txt,text/plain" aria-label="Setup code file">
       <div class="row"><button data-act="continueChain">Make the next key</button></div>
     </div>
@@ -130,6 +132,7 @@ const VIEWS = {
       ${[1, 2, 3].map((n) => `
         <label for="kc${n}">Key ${n}</label>
         <textarea id="kc${n}" class="mono" style="min-height:70px" placeholder="PVKEY1;key=${n};…">${esc((S.cmb && S.cmb[n]) || '')}</textarea>
+        ${scanButton('kc' + n)}
         <input id="kf${n}" type="file" accept=".txt,text/plain" aria-label="Key ${n} file">`).join('')}
       <div class="row"><button data-act="combine">Combine</button><button class="ghost" data-act="goMulti">Back</button></div>
     </div>`,
@@ -177,6 +180,7 @@ const VIEWS = {
       <div class="panel">
         <label for="map">Wallet map</label>
         <textarea id="map" class="mono" placeholder="wsh(sortedmulti(2,…))#…" autofocus>${esc(S.map || '')}</textarea>
+        ${scanButton('map')}
         <p class="muted">It is printed as text on your recovery guide and as the QR code on each key card.</p>
         <div class="row"><button data-act="loadMap">Load</button><button class="ghost" data-act="home">Back</button></div>
       </div>`;
@@ -212,6 +216,7 @@ const VIEWS = {
     <div class="panel">
       <label for="map">Wallet map</label>
       <textarea id="map" class="mono" placeholder="wsh(sortedmulti(2,…))#…" autofocus>${esc(S.map || '')}</textarea>
+        ${scanButton('map')}
       <label for="batch">Batch</label>
       <select id="batch">${[2, 3, 4, 5, 6, 7, 8, 9, 10].map((b) => `<option value="${b}">Batch ${b}: cards #${(b - 1) * 20 + 1}–${b * 20}</option>`).join('')}</select>
       <p class="muted">Use cards in number order and finish one batch before starting the next.</p>
@@ -227,8 +232,10 @@ const VIEWS = {
       <div class="panel">
         <label for="map">Wallet map</label>
         <textarea id="map" class="mono" placeholder="wsh(sortedmulti(2,…))#…">${esc(S.map || '')}</textarea>
+        ${scanButton('map')}
         <label for="code">Sweep code</label>
         <textarea id="code" class="mono" placeholder="PVSWEEP1;…"></textarea>
+        ${scanButton('code')}
         <label for="codefile" style="font-weight:400">or open the sweep code file</label>
         <input id="codefile" type="file" accept=".txt,text/plain">
         <div class="row"><button data-act="readSweep">Read</button><button class="ghost" data-act="home">Back</button></div>

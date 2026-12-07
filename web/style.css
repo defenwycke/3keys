@@ -59,6 +59,12 @@ td, th { border-bottom: 1px solid var(--line); padding: 6px 4px; text-align: lef
 .rcard .n { font-size: 15pt; font-weight: 700; }
 .rcard .a { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 8.5pt; line-height: 1.35; word-spacing: 0.2em; }
 .rcard .u { margin-top: auto; font-size: 8pt; color: #44403c; }
+.scanbtn { margin-top: 6px; }
+.scanner { position: fixed; inset: 0; background: rgba(0, 0, 0, .85); display: flex; align-items: center; justify-content: center; z-index: 10; }
+.scanbox { background: #fff; padding: 16px; max-width: 520px; width: 92%; }
+.scanbox video { width: 100%; background: #000; display: block; }
+.scanbox .photo { display: inline-block; border: 1.5px solid #1c1917; padding: 10px 16px; font-weight: 700; cursor: pointer; }
+@media print { .scanner { display: none; } }
 .mcard { width: 7in; height: 3in; padding: 0.2in; display: flex; gap: 0.25in; }
 .mcard .q { width: 2.6in; flex-shrink: 0; }
 .mcard .t { display: flex; flex-direction: column; gap: 8px; font-size: 10.5pt; }
