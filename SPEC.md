@@ -30,7 +30,7 @@ Any wallet that imports the descriptor and 2 seeds (+ passphrases) can sweep. Te
 
 All key handling happens in the **offline** single HTML file (network blocked by CSP `connect-src 'none'`).
 
-1. **Create** (offline). For each key: dice (~50 rolls of a d6) + `crypto.getRandomValues`, mixed by SHA-256 (either source alone is enough); optional dice-only mode, checkable in an independent BIP39 tool. Show 12 words → user copies by hand → confirm 3 random words → generate passphrase → confirm. Build the wallet map. Print receive cards batch 1 + key card QR stickers / templates.
+1. **Create** (offline, on a device that never goes online again or is wiped after: the device sees all 3 keys here, so this is the riskiest moment, not the sweep). For each key: dice (~50 rolls of a d6) + `crypto.getRandomValues`, mixed by SHA-256 (either source alone is enough); or **dice only**: entropy = first 16 bytes of SHA-256(rolls as ASCII digits), the COLDCARD / SeedSigner method, so a second offline device gives the same words from the same rolls. This proves the page did not choose the words; it does not stop a compromised device from keeping them (hence the never-online device). Show 12 words → user copies by hand → confirm 3 random words → generate passphrase → confirm. Build the wallet map. Print receive cards batch 1 + key card QR stickers / templates.
 2. **Recovery check** (offline, before funding). Enter each card's words + passphrase; the page proves it is Key n of this wallet map (a wrong passphrase gives a key that is not in the map, and is refused). Three proven cards ⇒ every pair can sign, so checking each card once is equivalent to checking all three pairs. The page shows the fingerprint and addresses #1–20 to compare with the printed cards.
 3. **Receive** (paper only). Next unticked card, tick it.
 4. **Refill** (offline, no secrets). Scan the wallet map, print the next 20, re-show address #1 to prove it is the same wallet.
@@ -87,5 +87,8 @@ signed offline, RBF + lock height set, broadcast at 1 sat/vB and left stuck, fee
 re-signed with another key pair, replacement accepted by Core (stuck one evicted), mined at the raised fee,
 vault empty, offline page made zero network requests.
 
-Not built yet: camera QR scanning, dice-only mode
-with an independent check, Sparrow cross-check of the recovery guide, reproducible-build + signed release.
+`test/dice.mjs`: dice-only words match a from-scratch BIP39 in Python (hashlib only) for 42 roll strings; the word list
+hash equals the official BIP39 english.txt; official BIP39 vectors pass. `test/ui.mjs` also drives dice-only creation.
+
+Not built yet: camera QR scanning, Sparrow cross-check of the recovery guide, reproducible-build + signed release,
+creating each key on a different device (no device ever sees 2 keys at creation).

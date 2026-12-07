@@ -34,6 +34,15 @@ export function newMnemonic(diceRolls = '', machine) {
   return entropyToMnemonic(mixedEntropy(diceRolls, machine), wordlist);
 }
 
+// Dice only: the words come from the rolls alone, so another tool can check them.
+// Same method as COLDCARD and SeedSigner: SHA-256 of the rolls as an ASCII string, first 16 bytes = 12 words.
+export const MIN_DICE_ONLY_ROLLS = 50; // 50 x log2(6) = 129 bits
+export function diceOnlyMnemonic(diceRolls) {
+  if (!/^[1-6]+$/.test(diceRolls)) throw new Error('dice rolls must be digits 1-6');
+  if (diceRolls.length < MIN_DICE_ONLY_ROLLS) throw new Error(`dice only needs at least ${MIN_DICE_ONLY_ROLLS} rolls`);
+  return entropyToMnemonic(sha256(utf8ToBytes(diceRolls)).slice(0, 16), wordlist);
+}
+
 // ---------- keys -> wallet map ----------
 
 function accountPath(net) {

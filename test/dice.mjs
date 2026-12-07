@@ -1,0 +1,48 @@
+// Dice-only words, checked against an independent BIP39 implementation in Python (hashlib only),
+// the official BIP39 english word list hash, and official BIP39 test vectors.
+import { execFileSync } from 'node:child_process';
+import { entropyToMnemonic } from '@scure/bip39';
+import { sha256 } from '@noble/hashes/sha2.js';
+import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
+import * as V from '../src/vault.js';
+
+let failures = 0;
+const check = (name, ok, extra = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra ? '  ' + extra : ''}`); if (!ok) failures++; };
+
+// The english list from github.com/bitcoin/bips/blob/master/bip-0039/english.txt
+const listHash = bytesToHex(sha256(utf8ToBytes(V.wordlist.join('\n') + '\n')));
+check('word list is the official BIP39 english list', listHash === '2f5eed53a4727b4bf8880d8f3f199efc90e58503646d9ff8eff3a2ed3b24dbda', listHash.slice(0, 16));
+
+// Official BIP39 vectors (entropy -> words).
+const VECTORS = [
+  ['00000000000000000000000000000000', 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'],
+  ['7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f', 'legal winner thank year wave sausage worth useful legal winner thank yellow'],
+  ['80808080808080808080808080808080', 'letter advice cage absurd amount doctor acoustic avoid letter advice cage above'],
+  ['ffffffffffffffffffffffffffffffff', 'zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo wrong'],
+];
+check('official BIP39 vectors', VECTORS.every(([e, w]) => entropyToMnemonic(Buffer.from(e, 'hex'), V.wordlist) === w));
+
+// Independent: Python's hashlib + a from-scratch BIP39 (11-bit groups + 4-bit checksum).
+const PY = `
+import hashlib, sys
+words = open(sys.argv[1]).read().split()
+for rolls in sys.argv[2:]:
+    e = hashlib.sha256(rolls.encode()).digest()[:16]
+    bits = bin(int.from_bytes(e, 'big'))[2:].zfill(128) + bin(hashlib.sha256(e).digest()[0] >> 4)[2:].zfill(4)
+    print(' '.join(words[int(bits[i:i+11], 2)] for i in range(0, 132, 11)))
+`;
+const listFile = `${process.env.TMPDIR || '/tmp'}/pv-english-${process.pid}.txt`;
+(await import('node:fs')).writeFileSync(listFile, V.wordlist.join('\n') + '\n');
+const rolls = Array.from({ length: 40 }, (_, i) => Array.from({ length: 50 + (i % 60) }, () => 1 + Math.floor(Math.random() * 6)).join(''));
+rolls.push('1'.repeat(50), '6'.repeat(99));
+const py = execFileSync('python3', ['-c', PY, listFile, ...rolls], { encoding: 'utf8' }).trim().split('\n');
+(await import('node:fs')).rmSync(listFile);
+const same = rolls.filter((r, i) => V.diceOnlyMnemonic(r) === py[i]).length;
+check('dice-only words match an independent Python BIP39', same === rolls.length, `${same}/${rolls.length} roll strings`);
+
+let refused = 0;
+for (const bad of ['1'.repeat(49), '1234567'.repeat(10), '']) { try { V.diceOnlyMnemonic(bad); } catch { refused++; } }
+check('too few rolls or non-dice digits are refused', refused === 3);
+
+console.log(failures ? `\n${failures} FAILED` : '\nALL PASSED');
+process.exit(failures ? 1 : 0);

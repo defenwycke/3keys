@@ -102,6 +102,30 @@ for (const n of [2, 3, 1]) {
 }
 check('all three cards verified', await page.isVisible('text=All three cards open this vault'));
 
+// Dice only: the words must come from the rolls alone (COLDCARD / SeedSigner method), for every key.
+await page.click('[data-act=home]');
+await page.click('[data-act=startCreate]');
+await page.check('#diceonly');
+check('dice only: no "device randomness only" shortcut', !(await page.isVisible('[data-act=skipRolls]')));
+const diceRolls = ['31642526153426612351645234162534162534615243615243', '66666123451234512345123451234512345123451234512345662'];
+for (let k = 0; k < 2; k++) {
+  await page.fill('#rolls', diceRolls[k]);
+  await page.click('#userolls');
+  const w = (await page.$$eval('.words div', (ds) => ds.map((d) => d.lastChild.textContent))).join(' ');
+  check(`dice only key ${k + 1}: words = SHA-256 of the rolls`, w === V.diceOnlyMnemonic(diceRolls[k]), w.split(' ').slice(0, 3).join(' ') + ' …');
+  check(`dice only key ${k + 1}: shows how to check elsewhere`, await page.isVisible('#dicecheck'));
+  await page.check('#wrote');
+  await page.click('[data-act=wroteWords]');
+  const asked = await page.$$eval('input[id^=w]', (is) => is.map((i) => Number(i.id.slice(1))));
+  for (const i of asked) await page.fill('#w' + i, w.split(' ')[i]);
+  await page.click('[data-act=confirmWords]');
+  const pass = (await page.textContent('.pass')).trim();
+  await page.click('[data-act=keepPass]');
+  await page.fill('#pc', pass);
+  await page.click('[data-act=confirmPass]');
+  if (k === 0) check('dice only carries on to the next key', await page.isChecked('#diceonly'));
+}
+
 check('no page errors', errors.length === 0, errors.join(' | '));
 check('zero network requests', requests.length === 0, requests.join(' '));
 await browser.close();

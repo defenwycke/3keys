@@ -65,7 +65,7 @@ const VIEWS = {
     <p>Three key cards. Any two open the vault. Twenty receive cards to fill it. One way out: sweep everything to your own wallet.</p>
     <div class="panel">
       <b>Before you start</b>
-      <p class="muted">Save this page to your device, turn on airplane mode, and open it in a private window with no extensions. It never connects to the internet, and will warn you while you are online.</p>
+      <p class="muted">Create and check your cards on a device that will <b>never go online again</b>, or that you will wipe afterwards: an old phone you factory-reset when done, or a computer started from a Tails USB stick. Save this page to it, turn on airplane mode, and open it in a private window with no extensions. It never connects to the internet, and will warn you while you are online.</p>
       <label for="net">Network</label>
       <select id="net">${Object.keys(NET_LABEL).map((n) => `<option value="${n}" ${n === S.net ? 'selected' : ''}>${esc(NET_LABEL[n])}</option>`).join('')}</select>
     </div>
@@ -233,16 +233,30 @@ const VIEWS = {
 const CREATE = {
   dice: () => `
     <h2>Roll a die ${MIN_ROLLS} times</h2>
-    <p>Type each result (1–6). Your rolls are mixed with this device's randomness: either one alone is strong enough, so a fault in one is covered by the other.</p>
+    <label style="font-weight:400"><input type="checkbox" id="diceonly" style="width:auto" ${S.c.diceOnly ? 'checked' : ''}> <b>Dice only</b>: the words come from my rolls alone, so I can check them on another device</label>
+    <p>${S.c.diceOnly
+      ? 'This device adds nothing: the same rolls give the same 12 words on a COLDCARD, a SeedSigner or any computer (SHA-256 of the rolls). Use real dice, roll each one fairly, and type every result.'
+      : "Type each result (1–6). Your rolls are mixed with this device's randomness: either one alone is strong enough, so a fault in one is covered by the other."}</p>
     <label for="rolls">Rolls <span class="muted" id="rollcount">0 / ${MIN_ROLLS}</span></label>
     <textarea id="rolls" class="mono" inputmode="numeric" autocomplete="off" autofocus></textarea>
     <div class="row"><button data-act="useRolls" id="userolls" disabled>Use my rolls</button>
-    <button class="ghost" data-act="skipRolls">Skip: device randomness only</button></div>`,
+    ${S.c.diceOnly ? '' : '<button class="ghost" data-act="skipRolls">Skip: device randomness only</button>'}</div>`,
 
   words: () => `
     <h2>Write these 12 words on Key card ${S.c.k + 1}</h2>
     <p>By hand, in order. Never photograph them or type them anywhere else.</p>
     <div class="words mono">${S.c.words.split(' ').map((w, i) => `<div><span>${i + 1}</span>${esc(w)}</div>`).join('')}</div>
+    ${S.c.rolls ? `<div class="panel" id="dicecheck">
+      <b>Check these words without trusting this page</b>
+      <p class="muted">On a second offline device, the same ${S.c.rolls.length} rolls must give the same 12 words:</p>
+      <ul class="muted">
+        <li>COLDCARD: New Seed Words → 12 Word Dice Roll. SeedSigner: Create a seed → New seed (dice) → 50 rolls.</li>
+        <li>Any computer: <span class="mono">python3 -c "import hashlib;print(hashlib.sha256(b'ROLLS').hexdigest()[:32])"</span> (ROLLS = your rolls as digits), then put that hex in a BIP39 tool as entropy.</li>
+      </ul>
+      <p class="muted">Your rolls:</p>
+      <p class="mono addr">${esc(S.c.rolls)}</p>
+      <p class="muted">The rolls are as secret as the words. Do not keep them anywhere once checked.</p>
+    </div>` : ''}
     <label style="font-weight:400"><input type="checkbox" id="wrote" style="width:auto"> I wrote all 12 words, in order, on Key card ${S.c.k + 1}</label>
     <div class="row"><button data-act="wroteWords">Next</button></div>`,
 
@@ -266,8 +280,8 @@ const CREATE = {
     <div class="row"><button data-act="confirmPass">Confirm</button><button class="ghost" data-act="backPass">Show it again</button></div>`,
 };
 
-function newKeyState(k, keys) {
-  return { k, keys, step: 'dice', words: null, ask: null, pass: V.newPassphrase(), own: false };
+function newKeyState(k, keys, diceOnly = false) {
+  return { k, keys, diceOnly, step: 'dice', words: null, rolls: null, ask: null, pass: V.newPassphrase(), own: false };
 }
 
 function finishKey() {
@@ -275,18 +289,19 @@ function finishKey() {
   const key = V.keyFromMnemonic(c.words, c.pass, S.net);
   if (c.keys.some((p) => p.xpub === key.xpub)) {
     S.err = 'This key is the same as an earlier one. Start this key again.';
-    S.c = newKeyState(c.k, c.keys);
+    S.c = newKeyState(c.k, c.keys, c.diceOnly);
     return go('create');
   }
   c.keys.push({ fingerprint: key.fingerprint, origin: key.origin, xpub: key.xpub }); // public parts only
   c.words = null;
+  c.rolls = null;
   c.pass = null;
   if (c.keys.length === 3) {
     S.map = V.walletMap(c.keys);
     S.c = null;
     return go('created');
   }
-  S.c = newKeyState(c.k + 1, c.keys);
+  S.c = newKeyState(c.k + 1, c.keys, c.diceOnly);
   go('create');
 }
 
@@ -381,7 +396,12 @@ const ACT = {
   useRolls: () => {
     const rolls = val('rolls').replace(/[^1-6]/g, '');
     if (rolls.length < MIN_ROLLS) return;
-    S.c.words = V.newMnemonic(rolls);
+    if (S.c.diceOnly) {
+      S.c.words = V.diceOnlyMnemonic(rolls);
+      S.c.rolls = rolls;
+    } else {
+      S.c.words = V.newMnemonic(rolls);
+    }
     S.c.step = 'words';
     render();
   },
@@ -532,7 +552,10 @@ app.addEventListener('input', (e) => {
   }
   if (e.target.id === 'net') S.net = e.target.value;
 });
-app.addEventListener('change', (e) => { if (e.target.id === 'net') S.net = e.target.value; });
+app.addEventListener('change', (e) => {
+  if (e.target.id === 'net') S.net = e.target.value;
+  if (e.target.id === 'diceonly' && S.c) { S.c.diceOnly = e.target.checked; render(); }
+});
 
 window.addEventListener('online', render);
 window.addEventListener('offline', render);
