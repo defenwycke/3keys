@@ -345,6 +345,24 @@ export function parseKeyCode(text, network) {
   return { n, fingerprint: parseInt(m[1], 16), origin: body.slice(1, body.indexOf(']')), xpub: m[3] };
 }
 
+// Setup code: the vault in progress, passed from one device to the next. Public parts only.
+// PVSETUP1;net=<network>;keys=[origin]xpub,[origin]xpub   (1 or 2 keys; the device that adds key 3 finishes the vault)
+export function setupCode(keys, network) {
+  if (keys.length < 1 || keys.length > 2) throw new Error('a setup code holds 1 or 2 keys');
+  return `PVSETUP1;net=${network};keys=${keys.map((k) => `[${k.origin}]${k.xpub}`).join(',')}`;
+}
+
+export function parseSetupCode(text) {
+  const t = text.trim().replace(/\s+/g, '');
+  const m = /^PVSETUP1;net=([a-z]+);keys=(.+)$/.exec(t);
+  if (!m) throw new Error('not a Paper Vault setup code');
+  if (!NETWORKS[m[1]]) throw new Error('setup code: unknown network');
+  const keys = m[2].split(',').map((s) => parseKeyCode(s, m[1]));
+  if (keys.length < 1 || keys.length > 2) throw new Error('setup code: must hold 1 or 2 keys');
+  if (keys.length === 2 && keys[0].xpub === keys[1].xpub) throw new Error('setup code: the same key twice');
+  return { network: m[1], keys };
+}
+
 // Which cosigner of the wallet map is this key? 1-based position in the map, or 0.
 export function keyPosition(map, key, network) {
   const parsed = parseWalletMap(map, network);

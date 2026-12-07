@@ -70,12 +70,12 @@ const VIEWS = {
       <select id="net">${Object.keys(NET_LABEL).map((n) => `<option value="${n}" ${n === S.net ? 'selected' : ''}>${esc(NET_LABEL[n])}</option>`).join('')}</select>
     </div>
     <div class="menu">
-      <button data-act="startCreate">Create a new vault<small>Make 3 key cards on this device and print your kit</small></button>
-      <button class="ghost" data-act="goMulti">Create on 3 devices (safest)<small>Each device makes one key, so no device ever sees two</small></button>
+      <button data-act="startCreate">Create a new vault<small>Make 3 key cards and print your kit, in one go</small></button>
       <button class="ghost" data-act="startCheck">Check my cards<small>Prove every card opens this vault, before you fund it</small></button>
       <button class="ghost" data-act="startRefill">More receive cards<small>Print the next 20 from the wallet map. No keys needed</small></button>
       <button class="ghost" data-act="startSweep">Sweep<small>Empty the vault into your own wallet with any 2 key cards</small></button>
-    </div>`,
+    </div>
+    <p class="muted" style="margin-top:18px">Extra careful? <a href="#" data-act="goMulti">Make each key on its own device</a>, or continue from a setup code.</p>`,
 
   create: () => {
     const c = S.c;
@@ -89,39 +89,38 @@ const VIEWS = {
   },
 
   multi: () => `
-    <h1>Create on 3 devices</h1>
-    <p>Any 2 keys can spend, so a device that sees only 1 key cannot steal, even if it is compromised. Here each key is made on its own offline device, and a fourth step joins their <b>public</b> parts.</p>
+    <h1>Each key on its own device</h1>
+    <p>Any 2 keys can spend, so a device that only ever sees 1 key cannot steal, even if it is compromised. Each device makes one key, then hands a <b>setup code</b> to the next device. The setup code holds no secrets. The device that makes Key 3 finishes the vault.</p>
+    <p class="muted">It only protects you if all 3 keys are made on different devices.</p>
     <div class="panel">
-      <h2>1 · Print 3 blank key cards</h2>
-      <p class="muted">On any device, now or later. They hold nothing until you write on them.</p>
-      <div class="row"><button class="ghost" data-act="printDoc" data-doc="blank">Print blank key cards</button></div>
+      <h2>First device</h2>
+      <p class="muted">Print 3 blank key cards first (any device, any time): the words go on them as you make each key.</p>
+      <div class="row"><button data-act="startChain">Make Key 1</button><button class="ghost" data-act="printDoc" data-doc="blank">Print blank key cards</button></div>
     </div>
     <div class="panel">
-      <h2>2 · On each device: make one key</h2>
-      <p class="muted">Use a different offline device for each key, ideally ones that never go online again. Each shows its 12 words once, then gives you a public key code (QR code, file or text).</p>
-      <label for="keyn">This device makes</label>
-      <select id="keyn">${[1, 2, 3].map((n) => `<option value="${n}">Key ${n} of 3</option>`).join('')}</select>
-      <div class="row"><button data-act="startOneKey">Make this key</button></div>
+      <h2>Next device: continue from a setup code</h2>
+      <textarea id="setup" class="mono" style="min-height:80px" placeholder="PVSETUP1;…"></textarea>
+      <input id="setupfile" type="file" accept=".txt,text/plain" aria-label="Setup code file">
+      <div class="row"><button data-act="continueChain">Make the next key</button></div>
     </div>
-    <div class="panel">
-      <h2>3 · On any device: combine the 3 public keys</h2>
-      <p class="muted">No words or passphrases here. This builds the wallet map and prints the receive cards and wallet map cards.</p>
-      <div class="row"><button class="ghost" data-act="startCombine">Combine 3 keys</button></div>
-    </div>
+    <p class="muted">Already have 3 separate key codes? <a href="#" data-act="startCombine">Combine them</a>.</p>
     <div class="row"><button class="ghost" data-act="home">Back</button></div>`,
 
-  onekey: () => {
+  handoff: () => {
     const o = S.one;
-    return `<h1>Key ${o.n} of 3 is ready</h1>
+    return `<h1>Key ${o.n} of 3 is done</h1>
     <div class="panel">
-      <p>This device has forgotten the words and the passphrase. Below is the key's <b>public</b> part: it can make addresses, never spend.</p>
+      <p>This device has forgotten Key ${o.n}'s words and passphrase.</p>
       <p>Key ID <b class="mono">${esc(o.id)}</b>: write it on Key card ${o.n} next to "Key ID".</p>
-      <div style="max-width:300px">${qr(o.code, 'medium')}</div>
+    </div>
+    <div class="panel">
+      <h2>Setup code for the next device</h2>
+      <p>On a <b>different</b> device, open Paper Vault → "Make each key on its own device" → continue from this code. It holds no secrets.</p>
+      <div style="max-width:320px">${qr(o.code, 'medium')}</div>
       <textarea id="keycode" class="mono" readonly style="min-height:100px">${esc(o.code)}</textarea>
       <div class="row"><button data-act="copyKey">Copy</button><button class="ghost" data-act="saveKey">Save as file</button></div>
-      <p class="muted">Take it to the device that combines the keys (scan the QR code, or move the file). Then close this page.</p>
     </div>
-    <div class="row"><button class="ghost" data-act="goMulti">Done</button></div>`;
+    <div class="row"><button class="ghost" data-act="home">Done</button></div>`;
   },
 
   combine: () => `
@@ -337,15 +336,9 @@ function newKeyState(k, keys, diceOnly = false, single = false) {
 function finishKey() {
   const c = S.c;
   const key = V.keyFromMnemonic(c.words, c.pass, S.net);
-  if (c.single) {
-    // One key per device: keep only the public part, show it, forget the rest.
-    S.one = { n: c.k + 1, code: V.keyCode(key, c.k + 1, S.net), id: key.origin.slice(0, 8) };
-    S.c = null;
-    return go('onekey');
-  }
   if (c.keys.some((p) => p.xpub === key.xpub)) {
     S.err = 'This key is the same as an earlier one. Start this key again.';
-    S.c = newKeyState(c.k, c.keys, c.diceOnly);
+    S.c = newKeyState(c.k, c.keys, c.diceOnly, c.single);
     return go('create');
   }
   c.keys.push({ fingerprint: key.fingerprint, origin: key.origin, xpub: key.xpub }); // public parts only
@@ -354,8 +347,15 @@ function finishKey() {
   c.pass = null;
   if (c.keys.length === 3) {
     S.map = V.walletMap(c.keys);
+    S.multi = c.single;
     S.c = null;
     return go('created');
+  }
+  if (c.single) {
+    // One key per device: hand the public parts to the next device, forget the rest.
+    S.one = { n: c.keys.length, code: V.setupCode(c.keys, S.net), id: key.origin.slice(0, 8) };
+    S.c = null;
+    return go('handoff');
   }
   S.c = newKeyState(c.k + 1, c.keys, c.diceOnly);
   go('create');
@@ -476,9 +476,14 @@ const ACT = {
     go('create');
   },
   goMulti: () => { S.net = val('net') || S.net; S.one = null; go('multi'); },
-  startOneKey: () => {
-    const n = Number(val('keyn')) || 1;
-    S.c = newKeyState(n - 1, [], false, true);
+  startChain: () => { S.map = null; S.c = newKeyState(0, [], false, true); go('create'); },
+  continueChain: async () => {
+    const file = document.getElementById('setupfile').files[0];
+    const text = file ? await file.text() : val('setup');
+    const s = V.parseSetupCode(text);
+    S.net = s.network; // the code says which network the vault is on
+    S.map = null;
+    S.c = newKeyState(s.keys.length, s.keys.map((k) => ({ fingerprint: k.fingerprint, origin: k.origin, xpub: k.xpub })), false, true);
     go('create');
   },
   copyKey: async (el) => {
@@ -487,7 +492,7 @@ const ACT = {
   saveKey: () => {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([S.one.code], { type: 'text/plain' }));
-    a.download = `paper-vault-key-${S.one.n}-public.txt`;
+    a.download = `paper-vault-setup-after-key-${S.one.n}.txt`;
     a.click();
   },
   startCombine: () => { S.cmb = {}; go('combine'); },
@@ -658,6 +663,7 @@ const ACT = {
 app.addEventListener('click', (e) => {
   const el = e.target.closest('[data-act]');
   if (!el || el.disabled) return;
+  if (el.tagName === 'A') e.preventDefault();
   Promise.resolve().then(() => ACT[el.dataset.act](el)).catch((err) => { S.err = err.message; render(); });
 });
 

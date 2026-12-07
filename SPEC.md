@@ -31,11 +31,14 @@ Any wallet that imports the descriptor and 2 seeds (+ passphrases) can sweep. Te
 All key handling happens in the **offline** single HTML file (network blocked by CSP `connect-src 'none'`).
 
 1. **Create** (offline, on a device that never goes online again or is wiped after: the device sees all 3 keys here, so this is the riskiest moment, not the sweep). For each key: dice (~50 rolls of a d6) + `crypto.getRandomValues`, mixed by SHA-256 (either source alone is enough); or **dice only**: entropy = first 16 bytes of SHA-256(rolls as ASCII digits), the COLDCARD / SeedSigner method, so a second offline device gives the same words from the same rolls. This proves the page did not choose the words; it does not stop a compromised device from keeping them (hence the never-online device). Show 12 words → user copies by hand → confirm 3 random words → generate passphrase → confirm. Build the wallet map. Print receive cards batch 1 + key card QR stickers / templates.
-   **Create on 3 devices** (safest): each key is made on its own offline device ("Make one key": same steps, one key),
-   which then shows only the key's public part as `PVKEY1;key=<n>;net=<network>;[fp/48h/coinh/0h/2h]xpub` (QR, file,
-   text). "Combine 3 keys" on any device joins the three into the wallet map; no words or passphrases there. Words go
-   on blank key cards printed beforehand; after combining, one wallet map card per key (QR + wallet fingerprint +
-   key IDs) is printed and kept with each key card. A compromised device then sees at most 1 key, which cannot spend.
+   The default is all 3 keys on one device in one sitting: no extra questions. A small link offers
+   **each key on its own device** (safest): device 1 makes Key 1 and shows a setup code
+   `PVSETUP1;net=<network>;keys=[fp/48h/coinh/0h/2h]xpub` (public parts only: QR, file, text); device 2 continues from
+   it, makes Key 2, shows the setup code with both; the device that makes Key 3 finishes the vault (no separate combine
+   step). The code sets the network. A repeat of an earlier key is refused. Words go on blank key cards printed
+   beforehand; the finished kit has one wallet map card per key (QR + wallet fingerprint + key IDs). A compromised device
+   then sees at most 1 key, which cannot spend. It only protects if all 3 keys are on different devices; the page says so.
+   Fallback: "Combine" joins 3 separate key codes `PVKEY1;key=<n>;net=<network>;[…]xpub`.
 2. **Recovery check** (offline, before funding). Enter each card's words + passphrase; the page proves it is Key n of this wallet map (a wrong passphrase gives a key that is not in the map, and is refused). Three proven cards ⇒ every pair can sign, so checking each card once is equivalent to checking all three pairs. The page shows the fingerprint and addresses #1–20 to compare with the printed cards.
 3. **Receive** (paper only). Next unticked card, tick it.
 4. **Refill** (offline, no secrets). Scan the wallet map, print the next 20, re-show address #1 to prove it is the same wallet.

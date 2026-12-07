@@ -126,24 +126,19 @@ for (let k = 0; k < 2; k++) {
   if (k === 0) check('dice only carries on to the next key', await page.isChecked('#diceonly'));
 }
 
-// ---- 3 devices: each makes one key in its own browser context, a 4th combines the public parts.
-async function device() {
+// ---- each key on its own device: a chain of setup codes across 3 browser contexts (3 "devices").
+async function device(net) {
   const ctx = await browser.newContext();
   const p = await ctx.newPage();
   p.on('pageerror', (e) => errors.push(e.message));
   p.on('request', (r) => { if (!r.url().startsWith('file:') && !r.url().startsWith('data:')) requests.push(r.url()); });
   await p.goto('file://' + resolve('dist/paper-vault.html'));
-  await p.selectOption('#net', 'regtest');
-  await p.click('[data-act=goMulti]');
+  if (net) await p.selectOption('#net', net);
+  await p.click('a[data-act=goMulti]');
   return p;
 }
-const multi = [];
-for (const n of [1, 2, 3]) {
-  const p = await device();
-  await p.selectOption('#keyn', String(n));
-  await p.click('[data-act=startOneKey]');
+async function makeKey(p, rolls, ownPass) {
   await p.check('#diceonly');
-  const rolls = Array.from({ length: 50 }, () => 1 + Math.floor(Math.random() * 6)).join('');
   await p.fill('#rolls', rolls);
   await p.click('#userolls');
   const w = (await p.$$eval('.words div', (ds) => ds.map((d) => d.lastChild.textContent))).join(' ');
@@ -152,20 +147,59 @@ for (const n of [1, 2, 3]) {
   const asked = await p.$$eval('input[id^=w]', (is) => is.map((i) => Number(i.id.slice(1))));
   for (const i of asked) await p.fill('#w' + i, w.split(' ')[i]);
   await p.click('[data-act=confirmWords]');
-  const pass = (await p.textContent('.pass')).trim();
+  let pass = (await p.textContent('.pass')).trim();
+  if (ownPass) { await p.click('[data-act=ownPass]'); await p.fill('#ownpass', ownPass); pass = ownPass; }
   await p.click('[data-act=keepPass]');
   await p.fill('#pc', pass);
   await p.click('[data-act=confirmPass]');
-  const code = await p.inputValue('#keycode');
-  const svg = await p.$eval('.panel svg', (s) => s.outerHTML);
-  multi.push({ words: w, pass, code, svg, page: p });
-  await p.context().close();
+  return { words: w, pass };
 }
-const mk = multi.map((m) => V.keyFromMnemonic(m.words, m.pass, 'regtest'));
-check('each device shows only a public key code', multi.every((m, i) => m.code === `PVKEY1;key=${i + 1};net=regtest;[${mk[i].origin}]${mk[i].xpub}`));
-check('key code holds no secret', multi.every((m) => !/prv|PRV/.test(m.code) && !m.code.includes(m.words.split(' ')[0] + ' ')));
+const roll50 = () => Array.from({ length: 50 }, () => 1 + Math.floor(Math.random() * 6)).join('');
+const multi = [];
+const rolls1 = roll50();
+let p = await device('regtest');
+await p.click('[data-act=startChain]');
+multi.push(await makeKey(p, rolls1));
+const setup1 = await p.inputValue('#keycode');
+await p.context().close();
 
-const comb = await device();
+p = await device(); // network left on mainnet: the setup code must switch it
+await p.fill('#setup', setup1);
+await p.click('[data-act=continueChain]');
+await makeKey(p, rolls1, multi[0].pass); // same rolls + passphrase as device 1 -> same key
+check('next device refuses a repeat of an earlier key', await p.isVisible('text=same as an earlier one'));
+multi.push(await makeKey(p, roll50()));
+const setup2 = await p.inputValue('#keycode');
+await p.context().close();
+
+const mk2 = multi.map((m) => V.keyFromMnemonic(m.words, m.pass, 'regtest'));
+check('setup codes hold only public parts', setup1 === V.setupCode(mk2.slice(0, 1), 'regtest') && setup2 === V.setupCode(mk2, 'regtest') && !/prv/i.test(setup2));
+
+p = await device();
+await p.fill('#setup', setup2);
+await p.click('[data-act=continueChain]');
+multi.push(await makeKey(p, roll50()));
+const mk = multi.map((m) => V.keyFromMnemonic(m.words, m.pass, 'regtest'));
+const map3 = V.walletMap(mk);
+check('the device that makes Key 3 finishes the vault', (await p.textContent('.fp')).trim() === V.walletFingerprint(map3), V.walletFingerprint(map3));
+const comb = p;
+await comb.click('[data-act=goPrint]');
+await comb.click('[data-act=preview]');
+const mapQrs = await comb.$$eval('#print .q svg', (s) => s.length);
+check('the kit prints wallet map cards, not key cards', !(await comb.$('#print .kcard')) && (await comb.isVisible('text=Keep with Key card 3')), `${mapQrs} QR codes`);
+await comb.click('[data-act=startCheck]');
+await comb.click('[data-act=loadMap]');
+for (const n of [1, 2, 3]) {
+  await comb.fill('#words', multi[n - 1].words);
+  await comb.fill('#pass', multi[n - 1].pass);
+  await comb.click('[data-act=checkKey]');
+}
+check('every card from the 3 devices opens the vault', await comb.isVisible('text=All three cards open this vault'));
+
+// Fallback: combine 3 separate key codes.
+multi.forEach((m, i) => { m.code = V.keyCode(mk[i], i + 1, 'regtest'); });
+await comb.click('[data-act=home]');
+await comb.click('a[data-act=goMulti]');
 await comb.click('[data-act=startCombine]');
 await comb.fill('#kc1', multi[0].code);
 await comb.fill('#kc2', multi[0].code);
@@ -178,20 +212,7 @@ await comb.click('[data-act=combine]');
 check('combine refuses the same key twice', await comb.isVisible('text=same key as an earlier one'));
 await comb.fill('#kc3', multi[2].code);
 await comb.click('[data-act=combine]');
-const map3 = V.walletMap(mk);
-check('combined wallet map = map from the 3 cards', (await comb.textContent('.fp')).trim() === V.walletFingerprint(map3), V.walletFingerprint(map3));
-await comb.click('[data-act=goPrint]');
-await comb.click('[data-act=preview]');
-const mapQrs = await comb.$$eval('#print .q svg', (s) => s.length);
-check('3-device kit prints wallet map cards, not key cards', !(await comb.$('#print .kcard')) && (await comb.isVisible('text=Keep with Key card 3')), `${mapQrs} QR codes`);
-await comb.click('[data-act=startCheck]');
-await comb.click('[data-act=loadMap]');
-for (const n of [1, 2, 3]) {
-  await comb.fill('#words', multi[n - 1].words);
-  await comb.fill('#pass', multi[n - 1].pass);
-  await comb.click('[data-act=checkKey]');
-}
-check('every card from the 3 devices opens the combined vault', await comb.isVisible('text=All three cards open this vault'));
+check('combined wallet map = map from the 3 cards', (await comb.textContent('.fp')).trim() === V.walletFingerprint(map3));
 
 check('no page errors', errors.length === 0, errors.join(' | '));
 check('zero network requests', requests.length === 0, requests.join(' '));
