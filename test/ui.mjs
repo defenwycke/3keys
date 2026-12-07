@@ -30,6 +30,10 @@ errors.length = 0; // the blocked probe logs an expected CSP error
 
 await page.selectOption('#net', 'regtest');
 await page.click('[data-act=startCreate]');
+check('create starts with blank key cards, before any words', await page.isVisible('text=Have 3 blank key cards in front of you') && !(await page.$('#rolls')));
+await page.click('[data-act=printDoc][data-doc=blank]');
+check('blank key cards: 3 cards, no QR, nothing secret', (await page.$$eval('#print .kcard', (c) => c.length)) === 3 && (await page.$$eval('#print svg', (s) => s.length)) === 0);
+await page.click('[data-act=cardsReady]');
 
 const cards = [];
 for (let k = 0; k < 3; k++) {
@@ -62,7 +66,7 @@ check('wallet fingerprint matches the cards', fpShown === V.walletFingerprint(ma
 await page.click('[data-act=goPrint]');
 await page.click('[data-act=preview]');
 const svgs = await page.$$eval('#print svg', (s) => s.length);
-check('print preview: 3 key-card QRs + 20 receive QRs', svgs === 23, `${svgs} QR codes`);
+check('print preview: 3 wallet map card QRs + 20 receive QRs, no key cards', svgs === 23 && !(await page.$('#print .kcard')), `${svgs} QR codes`);
 const guideMap = (await page.textContent('#print .map')).trim();
 check('recovery guide prints the same wallet map', guideMap === map);
 const printed = await page.$$eval('#print .rcard .a', (a) => a.map((x) => x.textContent.replace(/\s/g, '')));
@@ -85,7 +89,7 @@ async function scan(selector) {
   });
   return decodeQR({ width: img.width, height: img.height, data: new Uint8Array(img.data) });
 }
-check('key card QR scans to the wallet map', (await scan('#print .kcard svg')) === map);
+check('wallet map card QR scans to the wallet map', (await scan('#print .mcard svg')) === map);
 const rq = await scan('#print .rcard svg');
 check('receive card #1 QR scans to address #1', rq.toLowerCase() === V.addresses(map, 'regtest', 0, 1)[0].address, rq);
 
@@ -105,6 +109,7 @@ check('all three cards verified', await page.isVisible('text=All three cards ope
 // Dice only: the words must come from the rolls alone (COLDCARD / SeedSigner method), for every key.
 await page.click('[data-act=home]');
 await page.click('[data-act=startCreate]');
+await page.click('[data-act=cardsReady]');
 await page.check('#diceonly');
 check('dice only: no "device randomness only" shortcut', !(await page.isVisible('[data-act=skipRolls]')));
 const diceRolls = ['31642526153426612351645234162534162534615243615243', '66666123451234512345123451234512345123451234512345662'];

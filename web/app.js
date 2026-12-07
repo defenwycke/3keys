@@ -86,6 +86,7 @@ const VIEWS = {
     const bar = `<div class="steps">${(c.single ? [n] : [1, 2, 3]).map((i) => `<span class="${i < n ? 'done' : i === n ? 'now' : ''}">Key ${i}</span>`).join('')}
       <span style="border:none">·</span>
       ${steps.map((s, i) => `<span class="${s === c.step ? 'now' : steps.indexOf(c.step) > i ? 'done' : ''}">${names[i]}</span>`).join('')}</div>`;
+    if (c.step === 'cards') return `<h1>First, your 3 key cards</h1><div class="panel">${CREATE.cards()}</div>`;
     return `<h1>Key ${n} of 3</h1>${bar}<div class="panel">${CREATE[c.step]()}</div>`;
   },
 
@@ -148,9 +149,7 @@ const VIEWS = {
     </div>
     <div class="panel">
       <h2>Next</h2>
-      ${S.multi
-        ? `<p>1. Print the receive cards, the 3 wallet map cards (keep one with each key card) and the map sheet. 2. Write the wallet fingerprint on each key card. 3. Check every card, each on its own device if you can. 4. Only then send money to receive card #1.</p>`
-        : `<p>1. Print your kit. 2. Write the 12 words of each key onto its printed key card. 3. Check every card. 4. Only then send money to receive card #1.</p>`}
+      <p>1. Print your kit: the 3 wallet map cards (keep one with each key card), the receive cards, the map sheet and the recovery guide. 2. Write the wallet fingerprint on each key card. 3. Check every card${S.multi ? ', each on its own device if you can' : ''}. 4. Only then send money to receive card #1.</p>
       <div class="row"><button data-act="goPrint">Print the kit</button><button class="ghost" data-act="startCheck">Check my cards</button></div>
     </div>`;
   },
@@ -162,7 +161,7 @@ const VIEWS = {
     <p class="muted">Wallet <b class="mono">${fp}</b>. Nothing printed here is secret: the words are always handwritten.</p>
     <div class="panel">
       <div class="row" style="margin-top:0">
-        ${S.multi ? '<button data-act="printDoc" data-doc="mapcards">Wallet map cards (3)</button>' : '<button data-act="printDoc" data-doc="keys">Key cards (3)</button>'}
+        <button data-act="printDoc" data-doc="mapcards">Wallet map cards (3)</button>
         <button data-act="printDoc" data-doc="receive">Receive cards #1–20</button>
         <button data-act="printDoc" data-doc="map">Map sheet</button>
         <button data-act="printDoc" data-doc="guide">Recovery guide</button>
@@ -181,7 +180,7 @@ const VIEWS = {
         <label for="map">Wallet map</label>
         <textarea id="map" class="mono" placeholder="wsh(sortedmulti(2,…))#…" autofocus>${esc(S.map || '')}</textarea>
         ${scanButton('map')}
-        <p class="muted">It is printed as text on your recovery guide and as the QR code on each key card.</p>
+        <p class="muted">It is printed as text on your recovery guide and as the QR code on each wallet map card.</p>
         <div class="row"><button data-act="loadMap">Load</button><button class="ghost" data-act="home">Back</button></div>
       </div>`;
     }
@@ -287,8 +286,14 @@ const VIEWS = {
 // ---------------- create flow ----------------
 
 const CREATE = {
+  cards: () => `
+    <h2>Have 3 blank key cards in front of you</h2>
+    <p>Each key's 12 words go straight onto its card, by hand, as the key is made. So the cards come first. They are blank: nothing secret is printed.</p>
+    <div class="row"><button data-act="printDoc" data-doc="blank">Print 3 blank key cards</button></div>
+    <p class="muted">No printer? Use 3 pieces of paper. Write "Key 1 of 3", "Key 2 of 3", "Key 3 of 3" at the top of each and number 12 lines. Card or thick paper lasts longer.</p>
+    <div class="row"><button data-act="cardsReady">I have 3 blank key cards</button></div>`,
   dice: () => `
-    <h2>Roll a die ${MIN_ROLLS} times</h2>
+    <h2>Roll a die at least ${MIN_ROLLS} times</h2>
     <label style="font-weight:400"><input type="checkbox" id="diceonly" style="width:auto" ${S.c.diceOnly ? 'checked' : ''}> <b>Dice only</b>: the words come from my rolls alone, so I can check them on another device</label>
     <p>${S.c.diceOnly
       ? 'This device adds nothing: the same rolls give the same 12 words on a COLDCARD, a SeedSigner or any computer (SHA-256 of the rolls). Use real dice, roll each one fairly, and type every result.'
@@ -385,29 +390,26 @@ function receiveSheet(map, from) {
   return page(list.slice(0, 10)) + page(list.slice(10));
 }
 
-// map = null prints BLANK key cards (3-device flow): the wallet map card is printed later and kept with each.
-function keySheets(map) {
-  const fp = map ? V.walletFingerprint(map) : '';
-  const code = map ? qr(map) : '';
+// Blank key cards, printed before any key exists: the words are handwritten onto them as each key is made.
+// The wallet map card printed with the kit is kept with each one.
+function keySheets() {
   const card = (n) => `
     <div class="card kcard">
       <div class="head"><span style="letter-spacing:.18em">PAPER VAULT</span><span class="pill">SECRET · KEY ${n} OF 3</span></div>
       <div class="body">
         <div class="lines">${[...Array(12).keys()].map((i) => `<div>${String(i + 1).padStart(2, '0')}</div>`).join('')}</div>
-        ${map
-          ? `<div class="qr">${code}<div>WALLET MAP · same on all 3 keys<br>needed to recover · not secret alone</div></div>`
-          : `<div class="qr"><div style="border:1.5px dashed #999;height:1.9in;display:flex;align-items:center;justify-content:center;text-align:center;padding:.1in">Keep the WALLET MAP CARD with this card</div><div>Key ID ____________</div></div>`}
+        <div class="qr"><div style="border:1.5px dashed #999;height:1.9in;display:flex;align-items:center;justify-content:center;text-align:center;padding:.1in">Keep the WALLET MAP CARD with this card</div><div>Key ID ____________</div></div>
       </div>
       <div class="foot">
         <div><b>Any 2 of 3</b> keys sweep the vault. Passphrase required: <b>not written here</b>.</div>
         <div><b>Never</b> photograph these words or type them into a website.</div>
-        <div>Wallet <b>${fp || '__________'}</b><br>Recover anywhere: Sparrow, Electrum, Bitcoin Core.</div>
+        <div>Wallet <b>__________</b><br>Recover anywhere: Sparrow, Electrum, Bitcoin Core.</div>
       </div>
     </div>`;
   return `<div class="sheet">${card(1)}${card(2)}</div><div class="sheet">${card(3)}</div>`;
 }
 
-// 3-device flow: one small card per key with the wallet map QR, printed after combining.
+// One small card per key with the wallet map QR, printed with the kit.
 function mapCards(map) {
   const fp = V.walletFingerprint(map);
   const code = qr(map);
@@ -438,7 +440,7 @@ function mapSheet(map) {
     <div class="lines">${line('Set up on')}${line('Cards checked on')}${line('Receive batches printed')}${line('Swept on / to')}</div>
     <h3>If something goes wrong</h3>
     <p>Lost one key card: nothing is lost. Sweep with the other two into a new vault.<br>
-    To open the vault: any 2 key cards, their passphrases, and the wallet map (the QR on any key card).<br>
+    To open the vault: any 2 key cards, their passphrases, and the wallet map (the QR on any wallet map card).<br>
     Heirs: collect two key cards and the passphrase letter, then follow the recovery guide.</p>
   </div>`;
 }
@@ -459,11 +461,11 @@ function guideSheet(map) {
   </div>`;
 }
 
-const DOCS = { keys: keySheets, receive: (m) => receiveSheet(m, 0), map: mapSheet, guide: guideSheet };
-const MULTI_DOCS = { mapcards: mapCards, receive: DOCS.receive, map: mapSheet, guide: guideSheet };
-const EXTRA_DOCS = { mapcards: mapCards, blank: () => keySheets(null) };
+// The kit printed after creation. Key cards are printed blank BEFORE creation (doc 'blank').
+const DOCS = { mapcards: mapCards, receive: (m) => receiveSheet(m, 0), map: mapSheet, guide: guideSheet };
+const EXTRA_DOCS = { blank: () => keySheets() };
 
-function kitDocs() { return Object.values(S.multi ? MULTI_DOCS : DOCS); }
+function kitDocs() { return Object.values(DOCS); }
 
 function printDoc(doc) {
   printEl.innerHTML = doc === 'all' ? kitDocs().map((f) => f(S.map)).join('') : (DOCS[doc] || EXTRA_DOCS[doc])(S.map);
@@ -480,6 +482,7 @@ const ACT = {
     S.map = null;
     S.multi = false;
     S.c = newKeyState(0, []);
+    S.c.step = 'cards';
     go('create');
   },
   goMulti: () => { S.net = val('net') || S.net; S.one = null; go('multi'); },
@@ -521,6 +524,7 @@ const ACT = {
     S.cmb = null;
     go('created');
   },
+  cardsReady: () => { S.c.step = 'dice'; render(); },
   skipRolls: () => { S.c.words = V.newMnemonic(''); S.c.step = 'words'; render(); },
   useRolls: () => {
     const rolls = val('rolls').replace(/[^1-6]/g, '');
@@ -677,7 +681,7 @@ app.addEventListener('click', (e) => {
 app.addEventListener('input', (e) => {
   if (e.target.id === 'rolls') {
     const n = e.target.value.replace(/[^1-6]/g, '').length;
-    document.getElementById('rollcount').textContent = `${n} / ${MIN_ROLLS}`;
+    document.getElementById('rollcount').textContent = n < MIN_ROLLS ? `${n} / ${MIN_ROLLS}` : `${n} rolls: enough. Extra rolls are fine, every roll is used`;
     document.getElementById('userolls').disabled = n < MIN_ROLLS;
   }
   if (e.target.id === 'net') S.net = e.target.value;

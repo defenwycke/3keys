@@ -7,7 +7,8 @@ Fill it like a piggy bank, hide the keys like treasure, open it with any 2 of 3.
 
 | Item | Holds | Secret? |
 |---|---|---|
-| Key card ×3 | 12 handwritten BIP39 words, "Key n of 3", wallet fingerprint, wallet map QR (fold-over: words inside, QR outside) | **Yes** (words) |
+| Key card ×3 | printed blank BEFORE creation; 12 handwritten BIP39 words, "Key n of 3", handwritten wallet fingerprint and Key ID | **Yes** (words) |
+| Wallet map card ×3 | printed with the kit, one kept with each key card: wallet map QR, wallet fingerprint, all 3 Key IDs | No |
 | Passphrase ×3 | one per key, generated (4 random words), memorised + one sealed letter kept away from all key cards | **Yes** |
 | Receive card ×20 per batch | one address (QR + text, grouped by 4), number, wallet fingerprint, "used on ___ / amount ___" | No, private |
 | Map sheet | where each key lives, where the passphrase letter is, setup date, batches printed, "swept on ___" | No |
@@ -30,7 +31,7 @@ Any wallet that imports the descriptor and 2 seeds (+ passphrases) can sweep. Te
 
 All key handling happens in the **offline** single HTML file (network blocked by CSP `connect-src 'none'`).
 
-1. **Create** (offline, on a device that never goes online again or is wiped after: the device sees all 3 keys here, so this is the riskiest moment, not the sweep). For each key: dice (~50 rolls of a d6) + `crypto.getRandomValues`, mixed by SHA-256 (either source alone is enough); or **dice only**: entropy = first 16 bytes of SHA-256(rolls as ASCII digits), the COLDCARD / SeedSigner method, so a second offline device gives the same words from the same rolls. This proves the page did not choose the words; it does not stop a compromised device from keeping them (hence the never-online device). Show 12 words → user copies by hand → confirm 3 random words → generate passphrase → confirm. Build the wallet map. Print receive cards batch 1 + key card QR stickers / templates.
+1. **Create** (offline, on a device that never goes online again or is wiped after: the device sees all 3 keys here, so this is the riskiest moment, not the sweep). For each key: dice (~50 rolls of a d6) + `crypto.getRandomValues`, mixed by SHA-256 (either source alone is enough); or **dice only**: entropy = first 16 bytes of SHA-256(rolls as ASCII digits), the COLDCARD / SeedSigner method, so a second offline device gives the same words from the same rolls. This proves the page did not choose the words; it does not stop a compromised device from keeping them (hence the never-online device). Create opens with "print 3 blank key cards" (or 3 numbered sheets of paper), so the words have somewhere to go. Any number of rolls ≥ 50 is accepted and every roll is hashed in; past ~50 the 128-bit result cannot get stronger, extra rolls only cover a sloppy roll. Show 12 words → user copies by hand → confirm 3 random words → generate passphrase → confirm. Build the wallet map. Print the kit: 3 wallet map cards, receive cards batch 1, map sheet, recovery guide.
    The default is all 3 keys on one device in one sitting: no extra questions. A small link offers
    **each key on its own device** (safest): device 1 makes Key 1 and shows a setup code
    `PVSETUP1;net=<network>;keys=[fp/48h/coinh/0h/2h]xpub` (public parts only: QR, file, text); device 2 continues from
