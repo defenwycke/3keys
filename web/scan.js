@@ -55,7 +55,7 @@ function openScanner(target) {
   box.className = 'scanner';
   box.innerHTML = `<div class="scanbox">
     <video playsinline muted></video>
-    <p class="scanmsg">Point the camera at the QR code.</p>
+    <p class="scanmsg">Point the camera at the QR code. If your browser asks, allow the camera: it is only used to read the code, and it stops as soon as the code is read.</p>
     <div class="row"><button type="button" class="ghost" data-scanclose>Cancel</button>
     <label class="ghost photo">Take a photo instead<input type="file" accept="image/*" capture="environment" hidden></label></div>
   </div>`;
