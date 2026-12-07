@@ -1,4 +1,4 @@
-// Paper Vault core: 2-of-3 P2WSH sortedmulti from three BIP39 keys.
+// 3keys core: 2-of-3 P2WSH sortedmulti from three BIP39 keys.
 // Standard formats only (BIP39, BIP32, BIP48 script type 2, output descriptors),
 // so any descriptor wallet can recover a vault without this code.
 
@@ -27,7 +27,7 @@ export const NETWORKS = {
 // Either source alone is enough for 128 bits; mixing means a broken one is rescued by the other.
 export function mixedEntropy(diceRolls = '', machine = randomBytes(16)) {
   if (!/^[1-6]*$/.test(diceRolls)) throw new Error('dice rolls must be digits 1-6');
-  return sha256(concatBytes(machine, utf8ToBytes('paper-vault/dice/v1:' + diceRolls))).slice(0, 16);
+  return sha256(concatBytes(machine, utf8ToBytes('3keys/dice/v1:' + diceRolls))).slice(0, 16);
 }
 
 export function newMnemonic(diceRolls = '', machine) {
@@ -90,7 +90,7 @@ const KEY_RE = /^\[([0-9a-f]{8})\/48h\/(\d)h\/0h\/2h\]([1-9A-HJ-NP-Za-km-z]+)\/0
 
 export function parseWalletMap(map, network = 'mainnet') {
   const m = MAP_RE.exec(map);
-  if (!m) throw new Error('not a Paper Vault wallet map');
+  if (!m) throw new Error('not a 3keys wallet map');
   if (descsumCreate(map.slice(0, map.indexOf('#'))) !== map) throw new Error('wallet map checksum is wrong');
   const net = NETWORKS[network];
   const cosigners = m[1].split(',').map((s) => {
@@ -169,14 +169,14 @@ export function buildSweep(map, network, utxos, destination, { feeRate, fee: fix
 }
 
 // ---------- sweep code: the short text the online page hands to the offline signer ----------
-// PVSWEEP1;net=<network>;wallet=<fingerprint>;to=<address>;fee=<sats>;lock=<height>;in=<txid>:<vout>:<sats>:<index>,...
+// 3KSWEEP1;net=<network>;wallet=<fingerprint>;to=<address>;fee=<sats>;lock=<height>;in=<txid>:<vout>:<sats>:<index>,...
 // The signer rebuilds the full transaction from ITS OWN wallet map, so the code carries no scripts or keys.
 // A lie about an amount or index makes the signature invalid (segwit signs both), it cannot redirect money.
 // A lie about the lock height can only delay the sweep; 2 cards can sign a new one at any time.
 
 export function encodeSweepCode({ network, wallet, destination, fee, lockTime = 0, utxos }) {
   const ins = utxos.map((u) => `${u.txid}:${u.vout}:${BigInt(u.amount)}:${u.index}`).join(',');
-  return `PVSWEEP1;net=${network};wallet=${wallet};to=${destination};fee=${BigInt(fee)};lock=${lockTime};in=${ins}`;
+  return `3KSWEEP1;net=${network};wallet=${wallet};to=${destination};fee=${BigInt(fee)};lock=${lockTime};in=${ins}`;
 }
 
 // Raise the fee of a sweep that is stuck: same coins, same destination, same lock, higher fee.
@@ -197,7 +197,7 @@ export function bumpSweepCode(text, feeRate) {
 export function decodeSweepCode(text) {
   const t = text.trim().replace(/\s+/g, '');
   const parts = t.split(';');
-  if (parts[0] !== 'PVSWEEP1') throw new Error('not a Paper Vault sweep code');
+  if (parts[0] !== '3KSWEEP1') throw new Error('not a 3keys sweep code');
   const f = Object.fromEntries(parts.slice(1).map((p) => [p.slice(0, p.indexOf('=')), p.slice(p.indexOf('=') + 1)]));
   if (!NETWORKS[f.net]) throw new Error('sweep code: unknown network');
   if (!/^[0-9A-F]{8}$/.test(f.wallet || '')) throw new Error('sweep code: bad wallet fingerprint');
@@ -313,21 +313,21 @@ export function newPassphrase(machine = randomBytes(8)) {
 
 // ---------- one key per device ----------
 // A key's PUBLIC part, carried from the device that made it to the device that combines the three:
-// PVKEY1;key=<1|2|3>;net=<network>;[<fingerprint>/48h/<coin>h/0h/2h]<xpub>
+// 3KKEY1;key=<1|2|3>;net=<network>;[<fingerprint>/48h/<coin>h/0h/2h]<xpub>
 // It holds no secret: it can make addresses, never spend.
 
 export function keyCode(key, n, network) {
-  return `PVKEY1;key=${n};net=${network};[${key.origin}]${key.xpub}`;
+  return `3KKEY1;key=${n};net=${network};[${key.origin}]${key.xpub}`;
 }
 
 const ORIGIN_RE = /^\[([0-9a-f]{8})\/48h\/(\d)h\/0h\/2h\]([1-9A-HJ-NP-Za-km-z]{100,120})$/;
 
-// Accepts a PVKEY1 code or a bare [origin]xpub. Returns { n (or null), fingerprint, origin, xpub }.
+// Accepts a 3KKEY1 code or a bare [origin]xpub. Returns { n (or null), fingerprint, origin, xpub }.
 export function parseKeyCode(text, network) {
   const t = text.trim().replace(/\s+/g, '');
   let n = null;
   let body = t;
-  if (t.startsWith('PVKEY1;')) {
+  if (t.startsWith('3KKEY1;')) {
     const f = Object.fromEntries(t.split(';').slice(1, 3).map((p) => p.split('=')));
     if (!/^[123]$/.test(f.key || '')) throw new Error('key code: bad key number');
     if (f.net !== network) throw new Error(`this key was made for ${f.net}, not ${network}`);
@@ -335,7 +335,7 @@ export function parseKeyCode(text, network) {
     body = t.split(';').slice(3).join(';');
   }
   const m = ORIGIN_RE.exec(body);
-  if (!m) throw new Error('not a Paper Vault key code');
+  if (!m) throw new Error('not a 3keys key code');
   const net = NETWORKS[network];
   if (Number(m[2]) !== net.coin) throw new Error('this key is for another network');
   let hd;
@@ -346,16 +346,16 @@ export function parseKeyCode(text, network) {
 }
 
 // Setup code: the vault in progress, passed from one device to the next. Public parts only.
-// PVSETUP1;net=<network>;keys=[origin]xpub,[origin]xpub   (1 or 2 keys; the device that adds key 3 finishes the vault)
+// 3KSETUP1;net=<network>;keys=[origin]xpub,[origin]xpub   (1 or 2 keys; the device that adds key 3 finishes the vault)
 export function setupCode(keys, network) {
   if (keys.length < 1 || keys.length > 2) throw new Error('a setup code holds 1 or 2 keys');
-  return `PVSETUP1;net=${network};keys=${keys.map((k) => `[${k.origin}]${k.xpub}`).join(',')}`;
+  return `3KSETUP1;net=${network};keys=${keys.map((k) => `[${k.origin}]${k.xpub}`).join(',')}`;
 }
 
 export function parseSetupCode(text) {
   const t = text.trim().replace(/\s+/g, '');
-  const m = /^PVSETUP1;net=([a-z]+);keys=(.+)$/.exec(t);
-  if (!m) throw new Error('not a Paper Vault setup code');
+  const m = /^3KSETUP1;net=([a-z]+);keys=(.+)$/.exec(t);
+  if (!m) throw new Error('not a 3keys setup code');
   if (!NETWORKS[m[1]]) throw new Error('setup code: unknown network');
   const keys = m[2].split(',').map((s) => parseKeyCode(s, m[1]));
   if (keys.length < 1 || keys.length > 2) throw new Error('setup code: must hold 1 or 2 keys');

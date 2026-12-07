@@ -1,4 +1,4 @@
-# Paper Vault — spec (draft 0.1, 06.12.2026)
+# 3keys — spec (draft 0.1, 06.12.2026)
 
 Working title. A free, offline, printable 2-of-3 multisig Bitcoin vault.
 Fill it like a piggy bank, hide the keys like treasure, open it with any 2 of 3.
@@ -12,7 +12,7 @@ Fill it like a piggy bank, hide the keys like treasure, open it with any 2 of 3.
 | Passphrase ×3 | one per key, generated (4 random words), memorised + one sealed letter kept away from all key cards | **Yes** |
 | Receive card ×20 per batch | one address (QR + text, grouped by 4), number, wallet fingerprint, "used on ___ / amount ___" | No, private |
 | Map sheet | where each key lives, where the passphrase letter is, setup date, batches printed, "swept on ___" | No |
-| Recovery guide | how to sweep with Paper Vault, and **without** it (Sparrow / Electrum / Bitcoin Core) | No |
+| Recovery guide | how to sweep with 3keys, and **without** it (Sparrow / Electrum / Bitcoin Core) | No |
 
 ## 2. Wallet format (standard only: the escape hatch)
 
@@ -34,12 +34,12 @@ All key handling happens in the **offline** single HTML file (network blocked by
 1. **Create** (offline, on a device that never goes online again or is wiped after: the device sees all 3 keys here, so this is the riskiest moment, not the sweep). For each key: dice (~50 rolls of a d6) + `crypto.getRandomValues`, mixed by SHA-256 (either source alone is enough); or **dice only**: entropy = first 16 bytes of SHA-256(rolls as ASCII digits), the COLDCARD / SeedSigner method, so a second offline device gives the same words from the same rolls. This proves the page did not choose the words; it does not stop a compromised device from keeping them (hence the never-online device). Create opens with "print 3 blank key cards" (or 3 numbered sheets of paper), so the words have somewhere to go. Any number of rolls ≥ 50 is accepted and every roll is hashed in; past ~50 the 128-bit result cannot get stronger, extra rolls only cover a sloppy roll. Show 12 words → user copies by hand → confirm 3 random words → generate passphrase → confirm. Build the wallet map. Print the kit: 3 wallet map cards, receive cards batch 1, map sheet, recovery guide.
    The default is all 3 keys on one device in one sitting: no extra questions. A small link offers
    **each key on its own device** (safest): device 1 makes Key 1 and shows a setup code
-   `PVSETUP1;net=<network>;keys=[fp/48h/coinh/0h/2h]xpub` (public parts only: QR, file, text); device 2 continues from
+   `3KSETUP1;net=<network>;keys=[fp/48h/coinh/0h/2h]xpub` (public parts only: QR, file, text); device 2 continues from
    it, makes Key 2, shows the setup code with both; the device that makes Key 3 finishes the vault (no separate combine
    step). The code sets the network. A repeat of an earlier key is refused. Words go on blank key cards printed
    beforehand; the finished kit has one wallet map card per key (QR + wallet fingerprint + key IDs). A compromised device
    then sees at most 1 key, which cannot spend. It only protects if all 3 keys are on different devices; the page says so.
-   Fallback: "Combine" joins 3 separate key codes `PVKEY1;key=<n>;net=<network>;[…]xpub`.
+   Fallback: "Combine" joins 3 separate key codes `3KKEY1;key=<n>;net=<network>;[…]xpub`.
 2. **Recovery check** (offline, before funding). Enter each card's words + passphrase; the page proves it is Key n of this wallet map (a wrong passphrase gives a key that is not in the map, and is refused). Three proven cards ⇒ every pair can sign, so checking each card once is equivalent to checking all three pairs. The page shows the fingerprint and addresses #1–20 to compare with the printed cards.
 3. **Receive** (paper only). Next unticked card, tick it.
 4. **Refill** (offline, no secrets). Scan the wallet map, print the next 20, re-show address #1 to prove it is the same wallet.
@@ -58,7 +58,7 @@ All key handling happens in the **offline** single HTML file (network blocked by
    would protect nothing and would only remove the fee bump. A lock height far above the device clock's estimate is
    flagged; a wrong lock can only delay a sweep, never redirect it.
 
-   The sweep code (`PVSWEEP1;net=…;wallet=…;to=…;fee=…;lock=…;in=txid:vout:sats:index,…`, ~340 chars for 3 deposits) carries
+   The sweep code (`3KSWEEP1;net=…;wallet=…;to=…;fee=…;lock=…;in=txid:vout:sats:index,…`, ~340 chars for 3 deposits) carries
    no scripts or keys: the offline page rebuilds the whole transaction from its own wallet map. A lying helper can
    (a) give a wrong destination: caught by checking it on the user's own wallet screen; (b) lie about an amount or
    index: the signature commits to both, so the transaction is invalid, money cannot move; (c) leave a deposit out:
@@ -86,7 +86,7 @@ Not defended: a user who types words into another site or reads them to a scamme
 addresses from our code == Core `deriveaddresses`, descriptor checksum == Core `getdescriptorinfo`,
 and a sweep signed by each key pair is accepted and mined by Core.
 
-`test/ui.mjs` drives the built offline page (`npm run build` → `dist/paper-vault.html`) in headless Chromium:
+`test/ui.mjs` drives the built offline page (`npm run build` → `dist/3keys.html`) in headless Chromium:
 the page runs under its own CSP, `fetch` is blocked, zero network requests, Create → print → Check works,
 printed addresses match, and the printed QR codes scan back to the wallet map / address.
 

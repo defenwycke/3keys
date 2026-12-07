@@ -1,4 +1,4 @@
-// Drives dist/paper-vault.html in headless Chromium: Create 3 keys -> print preview -> Check cards.
+// Drives dist/3keys.html in headless Chromium: Create 3 keys -> print preview -> Check cards.
 // Also proves the page makes zero network requests and that its CSP blocks fetch().
 import { chromium } from 'playwright-core';
 import { existsSync, readdirSync } from 'node:fs';
@@ -22,7 +22,7 @@ page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 page.on('request', (r) => { if (!r.url().startsWith('file:') && !r.url().startsWith('data:')) requests.push(r.url()); });
 
-await page.goto('file://' + resolve('dist/paper-vault.html'));
+await page.goto('file://' + resolve('dist/3keys.html'));
 check('page script runs under its own CSP', await page.isVisible('text=A paper vault for your bitcoin'));
 const blocked = await page.evaluate(() => fetch('https://example.com').then(() => false, () => true));
 check('CSP blocks network access (fetch fails)', blocked);
@@ -140,7 +140,7 @@ async function device(net) {
   const p = await ctx.newPage();
   p.on('pageerror', (e) => errors.push(e.message));
   p.on('request', (r) => { if (!r.url().startsWith('file:') && !r.url().startsWith('data:')) requests.push(r.url()); });
-  await p.goto('file://' + resolve('dist/paper-vault.html'));
+  await p.goto('file://' + resolve('dist/3keys.html'));
   if (net) await p.selectOption('#net', net);
   await p.click('a[data-act=goMulti]');
   return p;
@@ -214,8 +214,8 @@ await comb.fill('#kc2', multi[0].code);
 await comb.fill('#kc3', multi[2].code);
 await comb.click('[data-act=combine]');
 check('combine refuses a code in the wrong box', await comb.isVisible('text=was made as Key 1'));
-await comb.fill('#kc2', multi[1].code.replace('PVKEY1;key=2;net=regtest;', '')); // bare [origin]xpub works too
-await comb.fill('#kc3', multi[0].code.replace('PVKEY1;key=1;net=regtest;', ''));
+await comb.fill('#kc2', multi[1].code.replace('3KKEY1;key=2;net=regtest;', '')); // bare [origin]xpub works too
+await comb.fill('#kc3', multi[0].code.replace('3KKEY1;key=1;net=regtest;', ''));
 await comb.click('[data-act=combine]');
 check('combine refuses the same key twice', await comb.isVisible('text=same key as an earlier one'));
 await comb.fill('#kc3', multi[2].code);

@@ -44,7 +44,7 @@ try {
   const page = await browser.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('request', (r) => { if (!/^(file|data|blob):/.test(r.url())) requests.push(r.url()); });
-  await page.goto('file://' + resolve('dist/paper-vault.html'));
+  await page.goto('file://' + resolve('dist/3keys.html'));
   await page.click('a[data-act=goMulti]');
   await page.click('[data-scan=setup]');
   await page.waitForFunction(() => document.getElementById('setup').value.length > 0, null, { timeout: 20000 });
@@ -61,7 +61,7 @@ try {
   const page2 = await browser.newPage();
   page2.on('pageerror', (e) => errors.push(e.message));
   page2.on('request', (r) => { if (!/^(file|data|blob):/.test(r.url())) requests.push(r.url()); });
-  await page2.goto('file://' + resolve('dist/paper-vault.html'));
+  await page2.goto('file://' + resolve('dist/3keys.html'));
   await page2.click('[data-act=startCheck]');
   await page2.click('[data-scan=map]');
   await page2.setInputFiles('.scanner input[type=file]', gif);
@@ -71,7 +71,7 @@ try {
 
   // Online helper: a hardware wallet's address QR (bitcoin: link, upper case) becomes a plain address.
   const online = await browser.newPage();
-  await online.goto('file://' + resolve('dist/paper-vault-online.html'));
+  await online.goto('file://' + resolve('dist/3keys-online.html'));
   const addr = V.addresses(map, 'regtest', 0, 1)[0].address;
   const gif2 = join(dir, 'addr.gif');
   writeFileSync(gif2, Buffer.from(encodeQR(`bitcoin:${addr.toUpperCase()}?amount=0`, 'gif', { scale: 4 })));

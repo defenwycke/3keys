@@ -1,4 +1,4 @@
-// Paper Vault ONLINE helper. It never asks for key words or passphrases.
+// 3keys ONLINE helper. It never asks for key words or passphrases.
 // It does two things: find the vault's deposits and write a sweep code; broadcast a signed sweep.
 import * as V from '../src/vault.js';
 import encodeQR from 'qr';
@@ -12,7 +12,7 @@ const SERVERS = {
 const NET_LABEL = { mainnet: 'Bitcoin', testnet: 'Testnet / Signet (practice)', regtest: 'Regtest (developers)' };
 const GAP = 20;
 
-const S = { tab: 'prepare', net: 'mainnet', server: SERVERS.mainnet, map: '', batch: 1, dest: '', found: null, feeRate: null, code: '', err: '', busy: '', txid: '' };
+const S = { tab: 'prepare', net: 'testnet', server: SERVERS.testnet, map: '', batch: 1, dest: '', found: null, feeRate: null, code: '', err: '', busy: '', txid: '' };
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const val = (id) => (document.getElementById(id) || {}).value || '';
@@ -21,7 +21,8 @@ const btcAmt = (sats) => (Number(sats) / 1e8).toFixed(8);
 
 function render() {
   app.innerHTML = `
-  <div class="bar"><span class="brand">PAPER VAULT · ONLINE HELPER</span><span class="status on">NEVER TYPE KEY WORDS HERE</span></div>
+  <div class="bar"><span class="brand">3KEYS · ONLINE HELPER</span><span class="status on">NEVER TYPE KEY WORDS HERE</span></div>
+  <div class="panel warn"><b>Experimental: not yet reviewed.</b> Use practice coins (Testnet / Signet) only. Do not put real bitcoin in a 3keys vault yet.</div>
   <p class="muted">This page only reads the public blockchain. Your key cards are used in the offline page, never here.</p>
   <div class="row"><button class="${S.tab === 'prepare' ? '' : 'ghost'}" data-act="tab" data-tab="prepare">1 · Prepare sweep</button>
   <button class="${S.tab === 'broadcast' ? '' : 'ghost'}" data-act="tab" data-tab="broadcast">3 · Broadcast</button>

@@ -70,7 +70,7 @@ try {
     }
     return route.fulfill({ status: 404, body: 'not found' });
   });
-  await online.goto('file://' + resolve('dist/paper-vault-online.html'));
+  await online.goto('file://' + resolve('dist/3keys-online.html'));
   check('online helper never asks for words', (await online.$$('input[type=password]')).length === 0);
   await online.selectOption('#net', 'regtest');
   await online.fill('#map', map);
@@ -81,7 +81,7 @@ try {
   await online.click('[data-act=make]');
   const code = await online.inputValue('#code');
   const height = await rpc('getblockcount');
-  check('helper writes a sweep code', code.startsWith('PVSWEEP1;net=regtest'), `${code.length} chars`);
+  check('helper writes a sweep code', code.startsWith('3KSWEEP1;net=regtest'), `${code.length} chars`);
   check('sweep code locks to the current height (anti-fee-sniping)', code.includes(`;lock=${height};`), `lock=${height}`);
 
   // ---- offline page: rebuild, review, sign with two cards
@@ -90,7 +90,7 @@ try {
   offline.on('request', (r) => { if (!/^(file|data|blob):/.test(r.url())) offlineRequests.push(r.url()); });
   const errors = [];
   offline.on('pageerror', (e) => errors.push(e.message));
-  await offline.goto('file://' + resolve('dist/paper-vault.html'));
+  await offline.goto('file://' + resolve('dist/3keys.html'));
   await offline.selectOption('#net', 'regtest');
   await offline.click('[data-act=startSweep]');
   await offline.fill('#map', map);

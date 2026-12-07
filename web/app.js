@@ -1,4 +1,4 @@
-// Paper Vault offline page. No network: the page's Content-Security-Policy blocks every connection.
+// 3keys offline page. No network: the page's Content-Security-Policy blocks every connection.
 import * as V from '../src/vault.js';
 import encodeQR from 'qr';
 import { scanButton } from './scan.js';
@@ -7,7 +7,7 @@ const NET_LABEL = { mainnet: 'Bitcoin', testnet: 'Testnet / Signet (practice)', 
 const MIN_ROLLS = 50; // 50 rolls of a d6 ~ 129 bits
 
 const S = {
-  net: 'mainnet',
+  net: 'testnet', // practice coins by default until the review round is done
   screen: 'home',
   map: null, // wallet map of the vault made or loaded in this session
   c: null, // create flow state
@@ -36,10 +36,11 @@ function shell(body) {
   const online = navigator.onLine;
   return `
   <div class="bar">
-    <span class="brand">PAPER VAULT</span>
+    <span class="brand">3KEYS</span>
     <span class="status ${online ? 'on' : 'off'}">${online ? 'ONLINE: turn on airplane mode' : 'OFFLINE'}</span>
   </div>
   ${S.net !== 'mainnet' ? `<p class="muted"><b>${esc(NET_LABEL[S.net])}</b>: practice coins only.</p>` : ''}
+  <div class="panel warn"><b>Experimental: not yet reviewed.</b> Use practice coins (Testnet / Signet) only. Do not put real bitcoin in a 3keys vault yet.</div>
   ${S.err ? `<div class="panel warn"><span class="bad">${esc(S.err)}</span></div>` : ''}
   ${body}`;
 }
@@ -101,7 +102,7 @@ const VIEWS = {
     </div>
     <div class="panel">
       <h2>Next device: continue from a setup code</h2>
-      <textarea id="setup" class="mono" style="min-height:80px" placeholder="PVSETUP1;…"></textarea>
+      <textarea id="setup" class="mono" style="min-height:80px" placeholder="3KSETUP1;…"></textarea>
         ${scanButton('setup')}
       <input id="setupfile" type="file" accept=".txt,text/plain" aria-label="Setup code file">
       <div class="row"><button data-act="continueChain">Make the next key</button></div>
@@ -118,7 +119,7 @@ const VIEWS = {
     </div>
     <div class="panel">
       <h2>Setup code for the next device</h2>
-      <p>On a <b>different</b> device, open Paper Vault → "Make each key on its own device" → continue from this code. It holds no secrets.</p>
+      <p>On a <b>different</b> device, open 3keys → "Make each key on its own device" → continue from this code. It holds no secrets.</p>
       <div style="max-width:320px">${qr(o.code, 'medium')}</div>
       <textarea id="keycode" class="mono" readonly style="min-height:100px">${esc(o.code)}</textarea>
       <div class="row"><button data-act="copyKey">Copy</button><button class="ghost" data-act="saveKey">Save as file</button></div>
@@ -132,7 +133,7 @@ const VIEWS = {
     <div class="panel">
       ${[1, 2, 3].map((n) => `
         <label for="kc${n}">Key ${n}</label>
-        <textarea id="kc${n}" class="mono" style="min-height:70px" placeholder="PVKEY1;key=${n};…">${esc((S.cmb && S.cmb[n]) || '')}</textarea>
+        <textarea id="kc${n}" class="mono" style="min-height:70px" placeholder="3KKEY1;key=${n};…">${esc((S.cmb && S.cmb[n]) || '')}</textarea>
         ${scanButton('kc' + n)}
         <input id="kf${n}" type="file" accept=".txt,text/plain" aria-label="Key ${n} file">`).join('')}
       <div class="row"><button data-act="combine">Combine</button><button class="ghost" data-act="goMulti">Back</button></div>
@@ -233,7 +234,7 @@ const VIEWS = {
         <textarea id="map" class="mono" placeholder="wsh(sortedmulti(2,…))#…">${esc(S.map || '')}</textarea>
         ${scanButton('map')}
         <label for="code">Sweep code</label>
-        <textarea id="code" class="mono" placeholder="PVSWEEP1;…"></textarea>
+        <textarea id="code" class="mono" placeholder="3KSWEEP1;…"></textarea>
         ${scanButton('code')}
         <label for="codefile" style="font-weight:400">or open the sweep code file</label>
         <input id="codefile" type="file" accept=".txt,text/plain">
@@ -395,7 +396,7 @@ function receiveSheet(map, from) {
 function keySheets() {
   const card = (n) => `
     <div class="card kcard">
-      <div class="head"><span style="letter-spacing:.18em">PAPER VAULT</span><span class="pill">SECRET · KEY ${n} OF 3</span></div>
+      <div class="head"><span style="letter-spacing:.18em">3KEYS</span><span class="pill">SECRET · KEY ${n} OF 3</span></div>
       <div class="body">
         <div class="lines">${[...Array(12).keys()].map((i) => `<div>${String(i + 1).padStart(2, '0')}</div>`).join('')}</div>
         <div class="qr"><div style="border:1.5px dashed #999;height:1.9in;display:flex;align-items:center;justify-content:center;text-align:center;padding:.1in">Keep the WALLET MAP CARD with this card</div><div>Key ID ____________</div></div>
@@ -432,7 +433,7 @@ function mapSheet(map) {
   const fp = V.walletFingerprint(map);
   const line = (l) => `<div><b style="width:2.1in;display:inline-block;white-space:nowrap">${l}</b></div>`;
   return `<div class="sheet doc">
-    <h2>Paper Vault map · wallet ${fp}</h2>
+    <h2>3keys map · wallet ${fp}</h2>
     <p>No secrets on this sheet. Keep it away from the key cards. Give it to the person who would inherit.</p>
     <h3>Where things are</h3>
     <div class="lines">${line('Key 1')}${line('Key 2')}${line('Key 3')}${line('Passphrase letter')}${line('Receive cards')}</div>
@@ -450,10 +451,10 @@ function guideSheet(map) {
   const coin = S.net === 'mainnet' ? 0 : 1;
   return `<div class="sheet doc">
     <h2>Recovery guide · wallet ${fp}</h2>
-    <p>This vault is a standard Bitcoin 2-of-3 multisig wallet (P2WSH, sortedmulti). You can open it with Paper Vault or without it.</p>
-    <h3>With Paper Vault</h3>
-    <p>Open the Paper Vault page offline, choose Sweep, and follow the steps with any two key cards and their passphrases.</p>
-    <h3>Without Paper Vault (Sparrow Wallet)</h3>
+    <p>This vault is a standard Bitcoin 2-of-3 multisig wallet (P2WSH, sortedmulti). You can open it with 3keys or without it.</p>
+    <h3>With 3keys</h3>
+    <p>Open the 3keys page offline, choose Sweep, and follow the steps with any two key cards and their passphrases.</p>
+    <h3>Without 3keys (Sparrow Wallet)</h3>
     <p>New wallet → Multi Signature, 2 of 3, Native Segwit (P2WSH). For two keystores: New or Imported Software Wallet → Mnemonic Words (BIP39), enter the card's 12 words, add its passphrase, derivation m/48'/${coin}'/0'/2'. For the third: xPub / Watch Only, using that key's xpub from the wallet map below. The wallet's addresses must match your receive cards. Then send everything to your own wallet.</p>
     <h3>Wallet map (output descriptor)</h3>
     <div class="map">${esc(map)}</div>
@@ -522,7 +523,7 @@ const ACT = {
   saveKey: () => {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([S.one.code], { type: 'text/plain' }));
-    a.download = `paper-vault-setup-after-key-${S.one.n}.txt`;
+    a.download = `3keys-setup-after-key-${S.one.n}.txt`;
     a.click();
   },
   startCombine: () => { S.cmb = {}; go('combine'); },

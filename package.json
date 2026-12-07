@@ -1,5 +1,5 @@
 {
-  "name": "paper-vault",
+  "name": "3keys",
   "version": "1.0.0",
   "description": "Free offline 2-of-3 multisig paper vault for Bitcoin",
   "scripts": {

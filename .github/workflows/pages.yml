@@ -1,0 +1,43 @@
+name: Build and publish the pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Dice and BIP39 checks
+        run: node test/dice.mjs
+      - name: Build
+        run: node build.mjs
+      - name: Assemble the site
+        run: |
+          mkdir site
+          cp dist/3keys.html site/index.html
+          cp dist/3keys.html dist/3keys-online.html site/
+          (cd site && sha256sum 3keys.html 3keys-online.html > SHA256SUMS && cat SHA256SUMS)
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

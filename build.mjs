@@ -1,13 +1,13 @@
-// Builds two self-contained files: dist/paper-vault.html (offline, no network at all)
-// and dist/paper-vault-online.html (reads the public blockchain; never asks for key words).
+// Builds two self-contained files: dist/3keys.html (offline, no network at all)
+// and dist/3keys-online.html (reads the public blockchain; never asks for key words).
 // Unminified on purpose, so anyone can read what it does. Prints its SHA-256.
 import { build } from 'esbuild';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 
 const PAGES = [
-  { entry: 'web/app.js', out: 'dist/paper-vault.html', title: 'Paper Vault', connect: "'none'" },
-  { entry: 'web/online.js', out: 'dist/paper-vault-online.html', title: 'Paper Vault · online helper',
+  { entry: 'web/app.js', out: 'dist/3keys.html', title: '3keys', connect: "'none'" },
+  { entry: 'web/online.js', out: 'dist/3keys-online.html', title: '3keys · online helper',
     connect: 'https: http://127.0.0.1:* http://localhost:*' },
 ];
 mkdirSync('dist', { recursive: true });
@@ -29,7 +29,7 @@ const hash = 'sha256-' + createHash('sha256').update(js).digest('base64');
 const html = readFileSync('web/index.html', 'utf8')
   .replace('%%SCRIPT_HASH%%', hash)
   .replace('%%CONNECT%%', page.connect)
-  .replace('<title>Paper Vault</title>', `<title>${page.title}</title>`)
+  .replace('<title>3keys</title>', `<title>${page.title}</title>`)
   .replace('%%CSS%%', () => css)
   .replace('%%JS%%', () => js);
 writeFileSync(page.out, html);
