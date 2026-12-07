@@ -75,6 +75,11 @@ check('wallet fingerprint matches the cards', fpShown === V.walletFingerprint(ma
 
 await page.click('[data-act=goPrint]');
 check('print page offers blank key cards again', await page.isVisible('[data-act=printDoc][data-doc=blank]'));
+await page.fill('#vname', 'Vault <A>');
+await page.click('[data-act=printDoc][data-doc=all]');
+const named = await page.textContent('#print');
+check('vault name printed next to the fingerprint (escaped)', named.includes(`Vault <A> · ${V.walletFingerprint(map)}`) && !(await page.$('#print a')));
+await page.click('[data-pact=close]');
 await page.click('[data-act=preview]');
 const svgs = await page.$$eval('#print svg', (s) => s.length);
 check('print preview: 3 wallet map card QRs + 20 receive QRs, no key cards', svgs === 23 && !(await page.$('#print .kcard')), `${svgs} QR codes`);

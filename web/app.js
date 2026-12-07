@@ -7,7 +7,8 @@ const NET_LABEL = { mainnet: 'Bitcoin', testnet: 'Testnet / Signet (practice)', 
 const MIN_ROLLS = 50; // 50 rolls of a d6 ~ 129 bits
 
 const S = {
-  net: 'testnet', // practice coins by default until the review round is done
+  net: 'testnet',
+  name: '', // practice coins by default until the review round is done
   screen: 'home',
   map: null, // wallet map of the vault made or loaded in this session
   c: null, // create flow state
@@ -22,6 +23,12 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const val = (id) => (document.getElementById(id) || {}).value || '';
 const qr = (text, ecc = 'medium') => encodeQR(text, 'svg', { ecc });
 const group4 = (a) => a.match(/.{1,4}/g).join(' ');
+// The vault name is only a label on the printed paper: not part of the keys or the wallet map.
+const named = (fp) => (S.name ? `${esc(S.name)} · ${fp}` : fp);
+const nameField = () => `
+  <label for="vname">Vault name <span class="muted">(optional)</span></label>
+  <input id="vname" maxlength="24" autocomplete="off" spellcheck="false" value="${esc(S.name)}" placeholder="for example Vault A">
+  <p class="muted">Printed next to the wallet fingerprint, to tell your vaults apart. Pick a plain name: anyone who sees a receive card sees it. You can change it and print again any time.</p>`;
 const btc = (sats) => (Number(sats) / 1e8).toFixed(8);
 // ---------------- shell ----------------
 
@@ -157,7 +164,8 @@ const VIEWS = {
     <h1>Print your kit</h1>
     <p class="muted">Wallet <b class="mono">${fp}</b>. ${S.printed ? '<b class="bad">The key cards carry the words: treat them as secret.</b>' : 'Nothing printed here is secret: the words are always handwritten.'}</p>
     <div class="panel">
-      <div class="row" style="margin-top:0">
+      ${nameField()}
+      <div class="row">
         ${S.printed ? '<button data-act="printDoc" data-doc="filled">Key cards with words (3)</button>' : '<button data-act="printDoc" data-doc="mapcards">Wallet map cards (3)</button>'}
         <button data-act="printDoc" data-doc="receive">Receive cards #1–20</button>
         <button data-act="printDoc" data-doc="map">Map sheet</button>
@@ -217,6 +225,7 @@ const VIEWS = {
       <label for="batch">Batch</label>
       <select id="batch">${[2, 3, 4, 5, 6, 7, 8, 9, 10].map((b) => `<option value="${b}">Batch ${b}: cards #${(b - 1) * 20 + 1}–${b * 20}</option>`).join('')}</select>
       <p class="muted">Use cards in number order and finish one batch before starting the next.</p>
+      ${nameField()}
       <div class="row"><button data-act="printRefill">Print</button><button class="ghost" data-act="home">Back</button></div>
       ${S.refillFirst ? `<p>Same wallet? Address #1 of this map is <span class="mono addr">${esc(group4(S.refillFirst))}</span>: it must match your receive card #1.</p>` : ''}
     </div>`,
@@ -299,6 +308,7 @@ const CREATE = {
     <h2>Have 3 blank key cards in front of you</h2>
     <p>Each key's 12 words go straight onto its card, by hand, as the key is made. So the cards come first. They are blank: nothing secret is printed.</p>
     <div class="row"><button data-act="printDoc" data-doc="blank">Print 3 blank key cards</button></div>
+    ${nameField()}
     <p class="muted">No printer? Use 3 pieces of paper. Write "Key 1 of 3", "Key 2 of 3", "Key 3 of 3" at the top of each and number 12 lines. Card or thick paper lasts longer.</p>
     <div class="row"><button data-act="cardsReady">I have 3 blank key cards</button></div>`,
   dice: () => `
@@ -387,7 +397,7 @@ function receiveSheet(map, from) {
       <div class="t">
         <div class="head"><span class="n">#${a.index + 1}</span><span style="font-size:7.5pt;letter-spacing:.1em">RECEIVE · USE ONCE</span></div>
         <div class="a">${esc(group4(a.address))}</div>
-        <div class="u">Wallet ${fp}<br>Used on ________ amount ________</div>
+        <div class="u">Wallet ${named(fp)}<br>Used on ________ amount ________</div>
       </div>
     </div>`).join('')}</div></div>`;
   return page(list.slice(0, 10)) + page(list.slice(10));
@@ -401,7 +411,7 @@ function keySheets({ words = null, passphrase = true, map = null } = {}) {
   const fp = map ? V.walletFingerprint(map) : '';
   const card = (n) => `
     <div class="card kcard">
-      <div class="head"><span style="letter-spacing:.18em">3KEYS</span><span class="pill">${words ? 'PRACTICE · ' : ''}SECRET · KEY ${n} OF 3</span></div>
+      <div class="head"><span style="letter-spacing:.18em">3KEYS${S.name ? ` · ${esc(S.name)}` : ''}</span><span class="pill">${words ? 'PRACTICE · ' : ''}SECRET · KEY ${n} OF 3</span></div>
       <div class="body">
         <div class="lines">${[...Array(12).keys()].map((i) => `<div>${String(i + 1).padStart(2, '0')}${words ? `&nbsp;&nbsp;<b style="color:#1c1917;font-size:11pt">${esc(words[n - 1].split(' ')[i])}</b>` : ''}</div>`).join('')}</div>
         ${map
@@ -429,7 +439,7 @@ function mapCards(map) {
         <div class="head"><span class="n">WALLET MAP · KEY ${n}</span></div>
         <div>Keep with <b>Key card ${n}</b>. Any 2 key cards and this map sweep the vault.</div>
         <div>Not secret on its own: it can show addresses, never spend.</div>
-        <div>Wallet <b class="mono">${fp}</b></div>
+        <div>Wallet <b class="mono">${named(fp)}</b></div>
         <div class="ids">Key IDs<br>1 = ${keys[0]} · 2 = ${keys[1]} · 3 = ${keys[2]}</div>
       </div>
     </div>`;
@@ -440,7 +450,7 @@ function mapSheet(map) {
   const fp = V.walletFingerprint(map);
   const line = (l) => `<div><b style="width:2.1in;display:inline-block;white-space:nowrap">${l}</b></div>`;
   return `<div class="sheet doc">
-    <h2>3keys map · wallet ${fp}</h2>
+    <h2>3keys map · wallet ${named(fp)}</h2>
     <p>No secrets on this sheet. Keep it away from the key cards. Give it to the person who would inherit.</p>
     <h3>Where things are</h3>
     <div class="lines">${line('Key 1')}${line('Key 2')}${line('Key 3')}${line('Passphrase letter')}${line('Receive cards')}</div>
@@ -457,7 +467,7 @@ function guideSheet(map) {
   const fp = V.walletFingerprint(map);
   const coin = S.net === 'mainnet' ? 0 : 1;
   return `<div class="sheet doc">
-    <h2>Recovery guide · wallet ${fp}</h2>
+    <h2>Recovery guide · wallet ${named(fp)}</h2>
     <p>This vault is a standard Bitcoin 2-of-3 multisig wallet (P2WSH, sortedmulti). You can open it with 3keys or without it.</p>
     <h3>With 3keys</h3>
     <p>Open the 3keys page offline, choose Sweep, and follow the steps with any two key cards and their passphrases.</p>
@@ -519,6 +529,7 @@ const ACT = {
     S.multi = false;
     S.printed = null;
     S.mode = null;
+    S.name = ''; // a new vault starts unnamed
     S.c = newKeyState(0, []);
     S.c.step = 'mode';
     go('create');
@@ -739,6 +750,7 @@ function updateRolls() {
 
 app.addEventListener('input', (e) => {
   if (e.target.id === 'rolls') updateRolls();
+  if (e.target.id === 'vname') S.name = e.target.value.trim().slice(0, 24);
   if (e.target.id === 'net') S.net = e.target.value;
 });
 app.addEventListener('change', (e) => {

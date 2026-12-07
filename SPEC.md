@@ -11,6 +11,7 @@ Fill it like a piggy bank, hide the keys like treasure, open it with any 2 of 3.
 | Wallet map card ×3 | printed with the kit, one kept with each key card: wallet map QR, wallet fingerprint, all 3 Key IDs | No |
 | Passphrase ×3 | one per key, generated (4 random words), memorised + one sealed letter kept away from all key cards | **Yes** |
 | Receive card ×20 per batch | one address (QR + text, grouped by 4), number, wallet fingerprint, "used on ___ / amount ___" | No, private |
+| Vault name (optional) | a label of up to 24 characters printed next to the wallet fingerprint on every printed item; not part of the keys or wallet map, changeable and reprintable any time | No |
 | Map sheet | where each key lives, where the passphrase letter is, setup date, batches printed, "swept on ___" | No |
 | Recovery guide | how to sweep with 3keys, and **without** it (Sparrow / Electrum / Bitcoin Core) | No |
 
