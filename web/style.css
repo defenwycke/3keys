@@ -173,8 +173,8 @@ a.brand { color: var(--ink); text-decoration: none; }
 
 /* Key cards: 3 to a sheet */
 .kcard { width: 7.2in; height: 3.05in; box-sizing: border-box; display: flex; border: 4px solid var(--kc); margin-bottom: 0.12in; font-size: 9pt; color: #1c1917; }
-.kcard .band { flex: none; width: 0.85in; background: var(--kc); border-right: 1.5px solid #1c1917; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #1c1917; font-weight: 800; }
-.kcard .band span { font-size: 50pt; line-height: 1; }
+.kcard .band { flex: none; width: 0.7in; background: var(--kc); border-right: 1.5px solid #1c1917; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #1c1917; font-weight: 800; }
+.kcard .band span { font-size: 44pt; line-height: 1; }
 .kcard .band small { font-size: 9pt; letter-spacing: 0.08em; }
 .kcard .mid { flex: 1; min-width: 0; padding: 0.1in 0.14in; display: flex; flex-direction: column; gap: 0.06in; }
 .kcard .head { display: flex; justify-content: space-between; align-items: center; font-weight: 800; font-size: 11pt; color: #1c1917; }
@@ -184,9 +184,9 @@ a.brand { color: var(--ink); text-decoration: none; }
 .kcard .lines span { font-family: ui-monospace, Menlo, Consolas, monospace; color: #57534e; font-size: 8.5pt; }
 .kcard .lines b { font-size: 11pt; color: #1c1917; }
 .kcard .foot { font-size: 8pt; color: #292524; line-height: 1.35; border-top: 1px solid #a8a29e; padding-top: 0.04in; }
-.kcard .side { flex: none; width: 1.5in; border-left: 1px solid #d6d3d1; padding: 0.08in; display: flex; flex-direction: column; align-items: center; gap: 0.03in; }
-.kcard .side .q { width: 1.2in; color: #000; }
-.kcard .side .qsub { font-size: 7pt; text-align: center; color: #44403c; }
+.kcard .side { flex: none; width: 1.95in; border-left: 1px solid #d6d3d1; padding: 0.08in; display: flex; flex-direction: column; align-items: center; gap: 0.03in; }
+.kcard .side .q { width: 1.75in; color: #000; }
+.kcard .side .qsub { font-size: 6.5pt; text-align: center; color: #44403c; }
 .kcard .goes { margin-top: auto; text-align: center; font-weight: 800; font-size: 10pt; color: #1c1917; background: var(--kc); border: 2px solid #1c1917; padding: 0.03in 0.08in; }
 
 /* Receive cards: 20 to a sheet, 4 x 5 */
@@ -238,3 +238,15 @@ h1 .kchip { display: inline-block; width: auto; font-size: 0.6em; vertical-align
 .kchip { text-align: center; }
 h2 .kchip { display: inline-block; width: auto; padding: 0 8px; font-size: 0.9em; }
 .b3 { color: #f7931a; }
+.kcard .side { padding: 0.05in 0.08in; gap: 0.02in; }
+.kcard .side .qlab { margin: 0; }
+.kcard .goes { font-size: 9pt; padding: 0.02in 0.06in; }
+.kcard .lines { column-gap: 0.12in; }
+.kcard .lines b { font-size: 10.5pt; }
+.mapqr .q { width: 2.4in; }
+.mapqr { align-items: flex-start; }
+.mapside { flex: 1; min-width: 0; }
+.mapside h3 { margin-top: 6pt; }
+.mapside .kchip { width: 0.7in; }
+.mapside .mrow .when { width: 1in; }
+.mapside .mrow .lab { width: 1.3in; }

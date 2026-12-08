@@ -799,7 +799,7 @@ function keySheets({ words = null, passphrase = true, map = null } = {}) {
       <div class="side">
         ${map ? `<div class="q">${code}</div><div class="qlab">WALLET MAP · NOT THE KEY</div><div class="qsub">The key is the 12 words. Never pay to this QR. Online device? Scan the map sheet.</div>`
           : `<div class="qsub">Keep the <b>wallet map card</b> for Key ${n} with this card.</div>`}
-        <div class="goes">Goes to<br>place ${n}</div>
+        <div class="goes">Goes to place ${n}</div>
       </div>
     </div>`;
   return `<div class="sheet">
@@ -860,9 +860,9 @@ function mapSheet(map) {
     <h2>Map of wallet ${named(fp)}</h2>
     <p class="netw">${netWord()} · no secrets on this sheet</p>
     <div class="mapqr"><div class="q">${qr(map)}<div class="qlab">WALLET MAP · NOT FOR PAYING IN</div></div>
-      <p><b>Scan this QR on online devices</b> (the 3keys online helper, or Sparrow) to see the balance. It finds the vault and can never spend. Never pay to it, and never hold a key card up to an online camera.</p></div>
+      <div class="mapside"><p><b>Scan this QR on online devices</b> (the 3keys online helper, or Sparrow) to see the balance. It finds the vault and can never spend. Never pay to it, and never hold a key card up to an online camera.</p>
     <h3>Where things are</h3>
-    <div class="mrows">${keyRow(1)}${keyRow(2)}${keyRow(3)}${hp ? row('Passphrase letter') : ''}${S.keysWithMap === false ? row('Wallet map cards', 'one with each key card') : ''}${row('Receive cards')}</div>
+    <div class="mrows">${keyRow(1)}${keyRow(2)}${keyRow(3)}${hp ? row('Passphrase letter') : ''}${S.keysWithMap === false ? row('Wallet map cards', 'one with each key card') : ''}${row('Receive cards')}</div></div></div>
     <h3>To open the vault</h3>
     <div class="abcd">
       <div><span>A</span><b>Collect any 2 key cards</b>${hp ? ' and the passphrase letter' : ''}. Any two colours work.${hp ? '' : ' This vault has <b>no passphrases</b>: the words are enough.'}</div>
