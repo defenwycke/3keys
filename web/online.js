@@ -1,6 +1,7 @@
 // 3keys ONLINE helper. It never asks for key words or passphrases.
 // It does two things: find the vault's deposits and write a sweep code; broadcast a signed sweep.
 import * as V from '../src/vault.js';
+import { logo } from './logo.js';
 import encodeQR from 'qr';
 import { scanButton } from './scan.js';
 
@@ -21,10 +22,11 @@ const btcAmt = (sats) => (Number(sats) / 1e8).toFixed(8);
 
 function render() {
   app.innerHTML = `
-  <div class="bar"><span class="brand">3KEYS · ONLINE HELPER <span class="ver">v${__VERSION__}</span></span><span class="status on">NEVER TYPE KEY WORDS HERE</span></div>
-  <div class="panel warn"><b>Experimental: not yet reviewed.</b> Use practice coins (Testnet / Signet) only. Do not put real bitcoin in a 3keys vault yet.</div>
+  <div class="bar"><span class="brand">${logo()}3KEYS · ONLINE HELPER <span class="ver">v${__VERSION__}</span></span><span class="status on">NEVER TYPE KEY WORDS HERE</span></div>
+  <div class="strip"><span><b>Experimental, not yet reviewed:</b> practice coins only, no real bitcoin yet.</span></div>
   <p class="muted">This page only reads the public blockchain. Your key cards are used in the offline page, never here.</p>
   <div class="row"><button class="${S.tab === 'prepare' ? '' : 'ghost'}" data-act="tab" data-tab="prepare">1 · Prepare sweep</button>
+  <span class="tab2" title="Signing happens on the offline page, with 2 key cards">2 · Sign offline</span>
   <button class="${S.tab === 'broadcast' ? '' : 'ghost'}" data-act="tab" data-tab="broadcast">3 · Broadcast</button>
   <button class="${S.tab === 'bump' ? '' : 'ghost'}" data-act="tab" data-tab="bump">Raise fee</button></div>
   ${S.err ? `<div class="panel warn"><span class="bad">${esc(S.err)}</span></div>` : ''}
@@ -36,9 +38,10 @@ function render() {
 function serverFields() {
   return `<label for="net">Network</label>
     <select id="net">${Object.keys(NET_LABEL).map((n) => `<option value="${n}" ${n === S.net ? 'selected' : ''}>${esc(NET_LABEL[n])}</option>`).join('')}</select>
+    <details class="adv"><summary>Advanced: blockchain server</summary>
     <label for="server">Blockchain server (Esplora API)</label>
     <input id="server" class="mono" value="${esc(S.server)}">
-    <p class="muted">Your own node's Esplora server is the most private choice. A public server learns which addresses are yours.</p>`;
+    <p class="muted">Your own node's Esplora server is the most private choice. A public server learns which addresses are yours.</p></details>`;
 }
 
 function prepare() {

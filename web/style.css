@@ -29,10 +29,8 @@ textarea { min-height: 84px; }
 .words span { color: var(--muted); display: inline-block; width: 2.2em; font-size: 14px; }
 .pass { font-size: 22px; padding: 12px; border: 2px dashed var(--accent); text-align: center; margin: 12px 0; word-break: break-all; }
 .ok { color: var(--ok); font-weight: 600; } .bad { color: var(--bad); font-weight: 600; }
-.steps { display: flex; gap: 6px; margin: 14px 0 0; flex-wrap: wrap; }
-.steps span { font-size: 12px; padding: 3px 8px; border: 1px solid var(--line); color: var(--muted); }
-.steps span.now { border-color: var(--ink); color: var(--ink); font-weight: 600; }
-.steps span.done { background: var(--ink); color: #fff; border-color: var(--ink); }
+.stepline { margin: 4px 0 0; color: var(--muted); font-size: 15px; }
+.stepline b { color: var(--ink); }
 .addr { font-size: 13px; word-break: break-all; }
 table { border-collapse: collapse; width: 100%; font-size: 14px; }
 td, th { border-bottom: 1px solid var(--line); padding: 6px 4px; text-align: left; vertical-align: top; }
@@ -86,9 +84,10 @@ td, th { border-bottom: 1px solid var(--line); padding: 6px 4px; text-align: lef
 @media screen { #print.preview { display: block; max-width: 760px; margin: 0 auto 40px; padding: 0 20px; } }
 .printnote { border: 2px solid var(--accent); background: #fff; padding: 16px; margin: 0 0 18px; }
 @media print { .printnote { display: none; } }
-.dice { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin: 6px 0 10px; }
+.dice { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin: 6px 0 4px; }
 .dice button { padding: 8px 0; font-size: 20px; min-height: 52px; }
-.dice button:last-child { font-size: 14px; }
+.undo { display: flex; justify-content: flex-end; margin-bottom: 10px; }
+.undo button { min-height: 36px; padding: 4px 12px; font-size: 14px; }
 /* Long codes (commands, addresses) wrap inside their box instead of running out of it. */
 .mono, code { overflow-wrap: anywhere; }
 /* Words: number and word stay on one line; 2 columns on phones so 8-letter words fit. */
@@ -117,3 +116,35 @@ td, th { border-bottom: 1px solid var(--line); padding: 6px 4px; text-align: lef
 .wp-keys button:disabled { opacity: 0.2; }
 .brand .ver { font-weight: 400; letter-spacing: 0.05em; color: var(--muted); }
 .vfoot { margin-top: 40px; border-top: 1px solid var(--line); padding-top: 10px; }
+
+/* ---------- 3keys mark and layout (design pass 08.12) ---------- */
+.logo { width: 30px; height: 9px; vertical-align: middle; margin-right: 9px; position: relative; top: -1px; }
+.plogo { width: 0.26in; height: 0.08in; vertical-align: middle; margin-right: 0.07in; position: relative; top: -0.01in; }
+.brand { display: inline-flex; align-items: center; }
+.strip { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 14px; font-size: 13px; color: var(--muted); border-left: 4px solid var(--accent); padding: 6px 10px; margin: 10px 0 4px; background: #fff; }
+.strip b { color: var(--accent); }
+.netpick { display: inline-flex; align-items: center; gap: 8px; }
+.netpick label { margin: 0; font-weight: 600; font-size: 13px; }
+.netpick select { width: auto; padding: 4px 6px; font-size: 13px; border-width: 1px; }
+details.before { padding: 14px 20px; }
+details.before summary { cursor: pointer; }
+details.before[open] summary { margin-bottom: 6px; }
+details.adv { margin-top: 12px; }
+details.adv summary { cursor: pointer; font-size: 14px; color: var(--muted); }
+button.big { display: block; width: 100%; text-align: left; padding: 16px; margin-top: 16px; font-size: 18px; }
+button.big small { display: block; font-weight: 400; font-size: 14px; opacity: 0.85; margin-top: 4px; }
+.items { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.items button { text-align: left; min-height: 40px; font-size: 15px; }
+.tab2 { font-weight: 600; padding: 8px 18px; border: 2px dashed var(--line); color: var(--muted); min-height: 44px; display: inline-flex; align-items: center; }
+.rcard .n { display: flex; align-items: center; gap: 0.07in; }
+.tick { display: inline-block; width: 0.16in; height: 0.16in; border: 1.5px solid #1c1917; }
+.kcard .lines div { height: 0.42in; }
+.kcard .side { display: flex; flex-direction: column; gap: 0.1in; text-align: left; font-size: 9pt; color: #1c1917; }
+.kcard .bigkey { font-size: 34pt; font-weight: 800; line-height: 1; letter-spacing: -0.01em; }
+.kcard .bigkey small { font-size: 12pt; font-weight: 600; margin-left: 0.06in; color: #57534e; }
+.kcard .fill { font-size: 9.5pt; }
+.kcard .note { margin-top: auto; font-size: 8.5pt; color: #44403c; border-top: 1px dashed #a8a29e; padding-top: 0.06in; }
+.brand .ver { margin-left: 8px; }
+.card svg.plogo { display: inline-block; width: 0.26in; height: 0.08in; }
+.kcard .bigkey { font-size: 30pt; white-space: nowrap; }
+.card .head { gap: 0.08in; } .rcard .n { font-size: 13pt; }

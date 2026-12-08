@@ -39,7 +39,7 @@ check('create starts with a choice: Quick, Extra safe, Printed practice kit', aw
 await page.click('[data-act=mode][data-m=safe]');
 check('create starts with blank key cards, before any words', await page.isVisible('text=Have 3 blank key cards in front of you') && !(await page.$('#rolls')));
 await page.click('[data-act=printDoc][data-doc=blank]');
-check('blank key cards: 3 cards, no QR, nothing secret', (await page.$$eval('#print .kcard', (c) => c.length)) === 3 && (await page.$$eval('#print svg', (s) => s.length)) === 0);
+check('blank key cards: 3 cards, no QR, nothing secret', (await page.$$eval('#print .kcard', (c) => c.length)) === 3 && (await page.$$eval('#print svg:not(.plogo)', (s) => s.length)) === 0);
 check('extra safe: the blank passphrase letter prints with the blank key cards', (await page.textContent('#print')).includes('Passphrase letter · wallet __________'));
 check('print also shows the pages on screen, with what to do if printing is blocked', await page.isVisible('#print .kcard') && await page.isVisible('text=No print window?'));
 await page.click('[data-pact=close]');
@@ -90,7 +90,7 @@ check('kit includes the passphrase letter, with the wallet on it', named.include
 check('vault birthday: set-up date on the map sheet and in the recovery guide', named.includes(`Set up on${today}`) && named.includes('When it was made'), today);
 await page.click('[data-pact=close]');
 await page.click('[data-act=preview]');
-const svgs = await page.$$eval('#print svg', (s) => s.length);
+const svgs = await page.$$eval('#print svg:not(.plogo)', (s) => s.length);
 check('print preview: 3 wallet map card QRs + 20 receive QRs, no key cards', svgs === 23 && !(await page.$('#print .kcard')), `${svgs} QR codes`);
 const guideMap = (await page.textContent('#print .map')).trim();
 check('recovery guide prints the same wallet map', guideMap === map);
@@ -114,8 +114,8 @@ async function scan(selector) {
   });
   return decodeQR({ width: img.width, height: img.height, data: new Uint8Array(img.data) });
 }
-check('wallet map card QR scans to the wallet map', (await scan('#print .mcard svg')) === map);
-const rq = await scan('#print .rcard svg');
+check('wallet map card QR scans to the wallet map', (await scan('#print .mcard svg:not(.plogo)')) === map);
+const rq = await scan('#print .rcard svg:not(.plogo)');
 check('receive card #1 QR scans to address #1', rq.toLowerCase() === V.addresses(map, 'regtest', 0, 1)[0].address, rq);
 
 await page.click('[data-act=startCheck]');
@@ -236,9 +236,9 @@ await page.click('[data-act=preview]');
 const pwords = await page.$$eval('#print .kcard', (cs) => cs.map((c) => [...c.querySelectorAll('.lines b')].map((b) => b.textContent).join(' ')));
 const pmap = V.walletMap(pwords.map((w) => V.keyFromMnemonic(w, '', 'regtest')));
 check('printed kit: 3 key cards with 12 valid words each, matching the wallet', pwords.length === 3 && pwords.every((w) => V.isValidMnemonic(w)) && V.walletFingerprint(pmap) === pfp);
-const psvg = await page.$$eval('#print svg', (x) => x.length);
+const psvg = await page.$$eval('#print svg:not(.plogo)', (x) => x.length);
 check('printed kit: wallet map QR on each key card, no separate map cards', psvg === 23 && !(await page.$('#print .mcard')), `${psvg} QR codes`);
-check('printed kit: key card QR scans to the wallet map', (await scan('#print .kcard svg')) === pmap);
+check('printed kit: key card QR scans to the wallet map', (await scan('#print .kcard svg:not(.plogo)')) === pmap);
 await page.click('[data-act=home]');
 
 // ---- each key on its own device: a chain of setup codes across 3 browser contexts (3 "devices").

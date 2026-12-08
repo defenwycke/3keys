@@ -3,6 +3,7 @@ import * as V from '../src/vault.js';
 import encodeQR from 'qr';
 import { scanButton } from './scan.js';
 import { wordPad, refreshPads } from './wordpad.js';
+import { logo } from './logo.js';
 
 const NET_LABEL = { mainnet: 'Bitcoin', testnet: 'Testnet / Signet (practice)', regtest: 'Regtest (developers)' };
 const MIN_ROLLS = 50; // 50 rolls of a d6 ~ 129 bits
@@ -42,15 +43,18 @@ function vaultBorn() {
 const btc = (sats) => (Number(sats) / 1e8).toFixed(8);
 // ---------------- shell ----------------
 
+// The network can be changed only where nothing is being made; elsewhere it is shown.
+const NET_SCREENS = ['home', 'check', 'refill', 'sweep', 'multi', 'combine', 'about'];
+
 function shell(body) {
   const online = navigator.onLine;
   return `
   <div class="bar">
-    <span class="brand">3KEYS <span class="ver">v${__VERSION__}</span></span>
+    <span class="brand">${logo()}3KEYS <span class="ver">v${__VERSION__}</span></span>
     <span class="status ${online ? 'on' : 'off'}">${online ? 'ONLINE: turn on airplane mode' : 'OFFLINE'}</span>
   </div>
-  ${S.net !== 'mainnet' ? `<p class="muted"><b>${esc(NET_LABEL[S.net])}</b>: practice coins only.</p>` : ''}
-  <div class="panel warn"><b>Experimental: not yet reviewed.</b> Use practice coins (Testnet / Signet) only. Do not put real bitcoin in a 3keys vault yet.</div>
+  <div class="strip"><span><b>Experimental, not yet reviewed:</b> practice coins only, no real bitcoin yet.</span>
+  ${NET_SCREENS.includes(S.screen) ? `<span class="netpick"><label for="net">Network</label><select id="net">${Object.keys(NET_LABEL).map((n) => `<option value="${n}" ${n === S.net ? 'selected' : ''}>${esc(NET_LABEL[n])}</option>`).join('')}</select></span>` : `<span>${esc(NET_LABEL[S.net])}</span>`}</div>
   ${S.err ? `<div class="panel warn"><span class="bad">${esc(S.err)}</span></div>` : ''}
   ${body}
   <p class="muted vfoot">3keys v${__VERSION__}. Check this file against SHA256SUMS at github.com/defenwycke/3keys before you trust it.</p>`;
@@ -135,12 +139,10 @@ const VIEWS = {
     <h1>A paper vault for your bitcoin</h1>
     <p>Three key cards. Any two open the vault. Twenty receive cards to fill it. One way out: sweep everything to your own wallet.</p>
     <p><a href="#" data-act="goAbout"><b>New here? How 3keys works</b></a> <span class="muted">(5 minutes to read)</span></p>
-    <div class="panel">
-      <b>Before you start</b>
+    <details class="panel before">
+      <summary><b>Before you start:</b> use a device that never goes online again</summary>
       <p class="muted">Create and check your cards on a device that will <b>never go online again</b>, or that you will wipe afterwards: an old phone you factory-reset when done, or a computer started from a Tails USB stick. On most Android phones the easiest way is a <b>guest profile</b>: switch to Guest, do everything there, then remove the guest, which erases everything it held. Save this page to it, turn on airplane mode, and open it in a private window with no extensions. It never connects to the internet, and will warn you while you are online.</p>
-      <label for="net">Network</label>
-      <select id="net">${Object.keys(NET_LABEL).map((n) => `<option value="${n}" ${n === S.net ? 'selected' : ''}>${esc(NET_LABEL[n])}</option>`).join('')}</select>
-    </div>
+    </details>
     <div class="menu">
       <button data-act="startCreate">Create a new vault<small>Make 3 key cards and print your kit, in one go</small></button>
       <button class="ghost" data-act="startCheck">Check my cards<small>Prove every card opens this vault, before you fund it</small></button>
@@ -153,11 +155,10 @@ const VIEWS = {
     const c = S.c;
     const n = c.k + 1;
     const steps = c.quick ? ['words'] : ['dice', 'words', 'pass'];
-    const names = steps.map((st) => ({ dice: 'Dice', words: 'Write words', pass: 'Passphrase' })[st]);
-    const bar = `<div class="steps">${(c.single ? [n] : [1, 2, 3]).map((i) => `<span class="${i < n ? 'done' : i === n ? 'now' : ''}">Key ${i}</span>`).join('')}
-      <span style="border:none">·</span>
-      ${steps.map((s, i) => `<span class="${s === c.step ? 'now' : steps.indexOf(c.step) > i ? 'done' : ''}">${names[i]}</span>`).join('')}</div>`;
-    if (c.step === 'mode') return `<h1>Make a vault</h1><div class="panel">${CREATE.mode()}</div>`;
+    const names = steps.map((st) => ({ dice: 'Roll the dice', words: 'Write the words', pass: 'Passphrase' })[st]);
+    const at = steps.indexOf(c.step);
+    const bar = `<p class="stepline">${steps.length > 1 ? `Step ${at + 1} of ${steps.length}: ` : ''}<b>${names[at]}</b></p>`;
+    if (c.step === 'mode') return CREATE.mode();
     if (c.step === 'cards') return `<h1>First, your 3 key cards</h1><div class="panel">${CREATE.cards()}</div>`;
     return `<h1>Key ${n} of 3</h1>${bar}<div class="panel">${CREATE[c.step]()}</div>`;
   },
@@ -235,16 +236,17 @@ const VIEWS = {
     <p class="muted">Wallet <b class="mono">${fp}</b>. ${S.printed ? '<b class="bad">The key cards carry the words: treat them as secret.</b>' : 'Nothing printed here is secret: the words are always handwritten.'}</p>
     <div class="panel">
       ${nameField()}
-      <div class="row">
-        ${S.printed ? '<button data-act="printDoc" data-doc="filled">Key cards with words (3)</button>' : '<button data-act="printDoc" data-doc="mapcards">Wallet map cards (3)</button>'}
-        <button data-act="printDoc" data-doc="receive">Receive cards #1–20</button>
-        <button data-act="printDoc" data-doc="map">Map sheet</button>
-        <button data-act="printDoc" data-doc="guide">Recovery guide</button>
-        ${hasPassphrases() ? '<button data-act="printDoc" data-doc="letter">Passphrase letter</button>' : ''}
+      <button class="big" data-act="printDoc" data-doc="all">Print everything<small>${S.printed ? 'Key cards with words' : 'Wallet map cards'}, receive cards #1–20, map sheet, recovery guide${hasPassphrases() ? ', passphrase letter' : ''}</small></button>
+      <p><a href="#" data-act="preview">Preview on screen first</a></p>
+      <p class="muted" style="margin-top:18px">Or print one item:</p>
+      <div class="items">
+        ${S.printed ? '<button class="ghost" data-act="printDoc" data-doc="filled">Key cards with words (3)</button>' : '<button class="ghost" data-act="printDoc" data-doc="mapcards">Wallet map cards (3)</button>'}
+        <button class="ghost" data-act="printDoc" data-doc="receive">Receive cards #1–20</button>
+        <button class="ghost" data-act="printDoc" data-doc="map">Map sheet</button>
+        <button class="ghost" data-act="printDoc" data-doc="guide">Recovery guide</button>
+        ${hasPassphrases() ? '<button class="ghost" data-act="printDoc" data-doc="letter">Passphrase letter</button>' : ''}
+        ${S.printed ? '' : '<button class="ghost" data-act="printDoc" data-doc="blank">Blank key cards (3): spares</button>'}
       </div>
-      ${S.printed ? '' : '<div class="row"><button class="ghost" data-act="printDoc" data-doc="blank">Blank key cards (3)</button><span class="muted">spares, for a clean copy</span></div>'}
-      <div class="row"><button class="ghost" data-act="printDoc" data-doc="all">Print everything</button>
-      <button class="ghost" data-act="preview">Preview on screen</button></div>
     </div>
     <div class="row"><button class="ghost" data-act="startCheck">Check my cards</button><button class="ghost" data-act="home">Done</button></div>`;
   },
@@ -369,7 +371,7 @@ const CREATE = {
   mode: () => {
     const real = S.net === 'mainnet';
     return `
-    <h2>How do you want to make it?</h2>
+    <h1>How do you want to make your vault?</h1>
     <div class="menu">
       <button data-act="mode" data-m="quick">Quick<small>This device picks the words. No dice, no passphrases: nothing to remember. You copy 12 words onto each card. Any 2 cards can spend, so keep them in 3 different places.</small></button>
       <button class="ghost" data-act="mode" data-m="safe">Extra safe<small>Roll dice for each key and add a passphrase to each card. A thief needs 2 cards and their passphrases.</small></button>
@@ -378,8 +380,7 @@ const CREATE = {
     <div class="row"><button class="ghost" data-act="home">Back</button></div>`;
   },
   cards: () => `
-    <h2>Have 3 blank key cards in front of you</h2>
-    <p>Each key's 12 words go straight onto its card, by hand, as the key is made. So the cards come first. They are blank: nothing secret is printed.</p>
+    <p>Have 3 blank key cards in front of you. Each key's 12 words go straight onto its card, by hand, as the key is made. So the cards come first. They are blank: nothing secret is printed.</p>
     <div class="row"><button data-act="printDoc" data-doc="blank">${S.c.quick ? 'Print 3 blank key cards' : 'Print 3 blank key cards and the passphrase letter'}</button></div>
     ${nameField()}
     <p class="muted">No printer? Use 3 pieces of paper. Write "Key 1 of 3", "Key 2 of 3", "Key 3 of 3" at the top of each and number 12 lines. Card or thick paper lasts longer.</p>
@@ -391,7 +392,8 @@ const CREATE = {
       ? 'This device adds nothing: the same rolls give the same 12 words on a COLDCARD, a SeedSigner or any computer (SHA-256 of the rolls). Use real dice, roll each one fairly, and type every result.'
       : "Type each result (1–6). Your rolls are mixed with this device's randomness: either one alone is strong enough, so a fault in one is covered by the other."}</p>
     <label for="rolls">Rolls <span class="muted" id="rollcount">0 / ${MIN_ROLLS}</span></label>
-    <div class="dice">${[1, 2, 3, 4, 5, 6].map((v) => `<button class="ghost" data-act="roll" data-v="${v}" aria-label="Rolled ${v}">${v}</button>`).join('')}<button class="ghost" data-act="unroll">Undo</button></div>
+    <div class="dice">${[1, 2, 3, 4, 5, 6].map((v) => `<button class="ghost" data-act="roll" data-v="${v}" aria-label="Rolled ${v}">${v}</button>`).join('')}</div>
+    <div class="undo"><button class="ghost" data-act="unroll">Undo last roll</button></div>
     <textarea id="rolls" class="mono" inputmode="numeric" autocomplete="off" aria-describedby="rollnote"></textarea>
     <p class="muted" id="rollnote" aria-live="polite">Tap the number you rolled, or type it. Only 1 to 6 count.</p>
     <div id="dicebars" aria-live="polite"></div>
@@ -469,9 +471,9 @@ function receiveSheet(map, from) {
     <div class="card rcard">
       <div class="q">${qr(a.address.toUpperCase())}</div>
       <div class="t">
-        <div class="head"><span class="n">#${a.index + 1}</span><span style="font-size:7.5pt;letter-spacing:.1em">RECEIVE · USE ONCE</span></div>
+        <div class="head"><span class="n"><i class="tick"></i>#${a.index + 1}</span><span style="font-size:7.5pt;letter-spacing:.1em;white-space:nowrap">RECEIVE · USE ONCE</span></div>
         <div class="a">${esc(group4(a.address))}</div>
-        <div class="u">Wallet ${named(fp)}<br>Used on ________ amount ________</div>
+        <div class="u">${logo('plogo')}Wallet ${named(fp)}<br>Used on ________ amount ________</div>
       </div>
     </div>`).join('')}</div></div>`;
   return page(list.slice(0, 10)) + page(list.slice(10));
@@ -485,12 +487,12 @@ function keySheets({ words = null, passphrase = true, map = null } = {}) {
   const fp = map ? V.walletFingerprint(map) : '';
   const card = (n) => `
     <div class="card kcard">
-      <div class="head"><span style="letter-spacing:.18em">3KEYS${S.name ? ` · ${esc(S.name)}` : ''}</span><span class="pill">${words ? 'PRACTICE · ' : ''}SECRET · KEY ${n} OF 3</span></div>
+      <div class="head"><span style="letter-spacing:.18em">${logo('plogo')}3KEYS${S.name ? ` · ${esc(S.name)}` : ''}</span><span class="pill">${words ? 'PRACTICE · ' : ''}SECRET · KEY ${n} OF 3</span></div>
       <div class="body">
         <div class="lines">${[...Array(12).keys()].map((i) => `<div>${String(i + 1).padStart(2, '0')}${words ? `&nbsp;&nbsp;<b style="color:#1c1917;font-size:11pt">${esc(words[n - 1].split(' ')[i])}</b>` : ''}</div>`).join('')}</div>
         ${map
           ? `<div class="qr">${code}<div>WALLET MAP · same on all 3 cards<br>needed to recover · not secret alone</div></div>`
-          : `<div class="qr"><div style="border:1.5px dashed #999;height:1.9in;display:flex;align-items:center;justify-content:center;text-align:center;padding:.1in">Keep the WALLET MAP CARD with this card</div><div>Key ID ____________</div></div>`}
+          : `<div class="qr side"><div class="bigkey">KEY ${n}<small>of 3</small></div><div class="fill">Vault ${S.name ? `<b>${esc(S.name)}</b>` : '____________'}</div><div class="fill">Key ID ____________</div><div class="note">Keep the <b>wallet map card</b> for Key ${n} with this card.</div></div>`}
       </div>
       <div class="foot">
         <div><b>Any 2 of 3</b> keys sweep the vault. ${passphrase ? 'Passphrase required: <b>not written here</b>.' : 'No passphrase.'}</div>
@@ -510,7 +512,7 @@ function mapCards(map) {
     <div class="card mcard">
       <div class="q">${code}</div>
       <div class="t">
-        <div class="head"><span class="n">WALLET MAP · KEY ${n}</span></div>
+        <div class="head"><span class="n">${logo('plogo')}WALLET MAP · KEY ${n}</span></div>
         <div>Keep with <b>Key card ${n}</b>. Any 2 key cards and this map sweep the vault.</div>
         <div>Not secret on its own: it can show addresses, never spend.</div>
         <div>Wallet <b class="mono">${named(fp)}</b></div>
