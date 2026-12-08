@@ -163,3 +163,7 @@ a.brand { color: var(--ink); text-decoration: none; }
 .kq .q { width: 1.15in; flex: none; color: #000; }
 .kq .q svg { width: 100%; height: auto; display: block; }
 .kq .muted { color: #57534e; }
+/* What each printed QR is for, in words, right under it. */
+.qlab { margin-top: 3px; text-align: center; font-size: 7pt; font-weight: 700; letter-spacing: .08em; color: #1c1917; }
+.mcard .qlab { font-size: 9pt; }
+.mcard .q { width: 2.3in; }

@@ -609,7 +609,7 @@ function receiveSheet(map, from) {
   const list = V.addresses(map, S.net, from, 20);
   const page = (items) => `<div class="sheet"><div class="rgrid">${items.map((a) => `
     <div class="card rcard">
-      <div class="q">${qr(a.address.toUpperCase())}</div>
+      <div class="q">${qr(a.address.toUpperCase())}<div class="qlab">SCAN TO PAY IN</div></div>
       <div class="t">
         <div class="head"><span class="n"><i class="tick"></i>#${a.index + 1}</span><span style="font-size:7.5pt;letter-spacing:.1em;white-space:nowrap">RECEIVE · USE ONCE</span></div>
         <div class="a">${esc(group4(a.address))}</div>
@@ -632,7 +632,7 @@ function keySheets({ words = null, passphrase = true, map = null } = {}) {
       <div class="body">
         <div class="lines">${[...Array(12).keys()].map((i) => `<div>${String(i + 1).padStart(2, '0')}${words ? `&nbsp;&nbsp;<b style="color:#1c1917;font-size:11pt">${esc(words[n - 1].split(' ')[i])}</b>` : ''}</div>`).join('')}</div>
         ${map
-          ? `<div class="qr">${code}<div>WALLET MAP · same on all 3 cards<br>needed to recover · not secret alone</div></div>`
+          ? `<div class="qr">${code}<div class="qlab">WALLET MAP · NOT FOR PAYING IN</div></div>`
           : `<div class="qr side"><div class="bigkey">KEY ${n}<small>of 3</small></div><div class="fill">Vault ${S.name ? `<b>${esc(S.name)}</b>` : '____________'}</div><div class="fill">Key ID ____________</div><div class="note">Keep the <b>wallet map card</b> for Key ${n} with this card.</div></div>`}
       </div>
       <div class="foot">
@@ -651,11 +651,11 @@ function mapCards(map) {
   const keys = V.parseWalletMap(map, S.net).cosigners.map((c) => c.fingerprint.toString(16).padStart(8, '0'));
   const card = (n) => `
     <div class="card mcard">
-      <div class="q">${code}</div>
+      <div class="q">${code}<div class="qlab">NOT FOR PAYING IN</div></div>
       <div class="t">
         <div class="head"><span class="n">${logo('plogo')}WALLET MAP · KEY ${n}</span></div>
-        <div>Keep with <b>Key card ${n}</b>. Any 2 key cards and this map sweep the vault.</div>
-        <div>Private, not secret: it shows this vault's addresses and balance, but can never spend. Without any wallet map, 2 key cards cannot open the vault.</div>
+        <div><b>Not an address: never send bitcoin to this QR.</b> Scan it into 3keys or Sparrow. To pay in, use a receive card.</div>
+        <div>Keep with <b>Key card ${n}</b>: any 2 key cards plus this map open the vault. Private, not secret: it shows the balance but can never spend.</div>
         <div>Wallet <b class="mono">${named(fp)}</b> · <b>${netWord()}</b></div>
         <div class="ids">Key IDs<br>1 = ${keys[0]} · 2 = ${keys[1]} · 3 = ${keys[2]}</div>
       </div>
@@ -743,7 +743,7 @@ function guideSheet(map) {
     <h3>The keys one by one</h3>
     <div class="keyqrs">${mapKeys(map).map((k, i) => `<div class="kq k${i + 1}">
       <div class="q">${qr(k.xpub)}</div>
-      <div><b>Key ${i + 1}</b><br>Master fingerprint <b class="mono">${k.fp}</b><br>Derivation <span class="mono">m/48'/${coin}'/0'/2'</span><br><span class="muted">The QR holds this key's ${coin ? 'tpub' : 'xpub'} only: scan it into that key's box.</span></div>
+      <div><b>Key ${i + 1}</b><br>Master fingerprint <b class="mono">${k.fp}</b><br>Derivation <span class="mono">m/48'/${coin}'/0'/2'</span><br><span class="muted">The QR holds this key's ${coin ? 'tpub' : 'xpub'} only: scan it into that key's box. Not an address: never pay to it.</span></div>
     </div>`).join('')}</div>
     ${NO_SUPPORT()}
   </div>`;
