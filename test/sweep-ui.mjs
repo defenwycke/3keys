@@ -106,6 +106,7 @@ try {
   const errors = [];
   offline.on('pageerror', (e) => errors.push(e.message));
   await offline.goto('file://' + resolve('dist/3keys.html'));
+  await offline.context().setOffline(true); // the signing device is in airplane mode
   await offline.selectOption('#net', 'regtest');
   await offline.click('[data-act=startSweep]');
   await offline.fill('#map', map);
@@ -115,8 +116,11 @@ try {
   check('offline page shows the destination', shownDest === dest, shownDest);
   check('offline page shows 3 deposits, 1.02 BTC', await offline.isVisible('text=3 deposits, 1.02000000 BTC'));
   await offline.click('[data-act=reviewOk]');
-  check('signing waits until the address is confirmed', await offline.isVisible('text=Check the address on your own wallet first'));
-  await offline.check('#addrok');
+  check('signing waits until characters 9-16 of the address are typed', await offline.isVisible('text=do not match the address above'));
+  await offline.fill('#addrpart', 'qqqqqqqq');
+  await offline.click('[data-act=reviewOk]');
+  check('a different middle of the address is refused', await offline.isVisible('text=do not match the address above'));
+  await offline.fill('#addrpart', dest.slice(8, 16).toUpperCase());
   await offline.click('[data-act=reviewOk]');
 
   await offline.fill('#words', cards[2].words);
@@ -170,7 +174,7 @@ try {
   await offline.fill('#map', map);
   await offline.fill('#code', code2);
   await offline.click('[data-act=readSweep]');
-  await offline.check('#addrok');
+  await offline.fill('#addrpart', dest.slice(8, 16));
   await offline.click('[data-act=reviewOk]');
   for (const c of [cards[1], cards[2]]) {
     await offline.fill('#words', c.words);

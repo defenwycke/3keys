@@ -149,3 +149,8 @@ button.big small { display: block; font-weight: 400; font-size: 14px; opacity: 0
 .kcard .bigkey { font-size: 30pt; white-space: nowrap; }
 .card .head { gap: 0.08in; } .rcard .n { font-size: 13pt; }
 .qrpass { max-width: 340px; } .qrpass svg { display: block; width: 100%; height: auto; }
+a.brand { color: var(--ink); text-decoration: none; }
+.nosel { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.netw { font-weight: 800; letter-spacing: 0.06em; font-size: 8pt; }
+.doc .netw { font-size: 10pt; margin: 0 0 6pt; }
+.nosupport { border: 1.5px solid #1c1917; padding: 6pt 8pt; font-size: 9pt; margin-top: 12pt; }

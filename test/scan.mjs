@@ -55,6 +55,7 @@ try {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('request', (r) => { if (!/^(file|data|blob):/.test(r.url())) requests.push(r.url()); });
   await page.goto('file://' + resolve('dist/3keys.html'));
+  await page.context().setOffline(true);
   await page.click('a[data-act=goMulti]');
   await page.click('[data-scan=setup]');
   await page.waitForFunction(() => document.getElementById('setup').value.length > 0, null, { timeout: 20000 });

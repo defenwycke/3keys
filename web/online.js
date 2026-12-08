@@ -22,7 +22,7 @@ const btcAmt = (sats) => (Number(sats) / 1e8).toFixed(8);
 
 function render() {
   app.innerHTML = `
-  <div class="bar"><span class="brand">${logo()}3KEYS · ONLINE HELPER <span class="ver">v${__VERSION__}</span></span><span class="status on">NEVER TYPE KEY WORDS HERE</span></div>
+  <div class="bar"><a href="#" class="brand" data-act="restart" aria-label="Online helper start">${logo()}3KEYS · ONLINE HELPER <span class="ver">v${__VERSION__}</span></a><span class="status on">NEVER TYPE KEY WORDS HERE</span></div>
   <div class="strip"><span><b>Experimental, not yet reviewed:</b> practice coins only, no real bitcoin yet.</span></div>
   <p class="muted">This page only reads the public blockchain. Your key cards are used in the offline page, never here.</p>
   <div class="row"><button class="${S.tab === 'prepare' ? '' : 'ghost'}" data-act="tab" data-tab="prepare">1 · Prepare sweep</button>
@@ -89,7 +89,7 @@ function broadcast() {
     <label for="hexfile" style="font-weight:400">or open the signed sweep file</label>
     <input id="hexfile" type="file" accept=".txt,text/plain">
     <div class="row"><button data-act="send">Broadcast</button></div>
-    ${S.txid ? `<p class="ok">Sent. Transaction id:</p><p class="mono addr">${esc(S.txid)}</p><p>Once it confirms, run <b>Find deposits</b> again: it must show nothing left. Then the vault is retired: write "Swept on" on your map sheet. If it stays unconfirmed because fees rose, use <b>Raise fee</b>.</p>` : ''}
+    ${S.txid ? `<p class="ok">Sent. Transaction id:</p><p class="mono addr">${esc(S.txid)}</p><p><b>Check it in your own wallet:</b> the amount must arrive there. This server could be lying, so its word is not enough. Once it has arrived, run <b>Find deposits</b> again (with another server if you can): it must show nothing left. Then write "Swept on" on your map sheet. Keep the key cards until nothing more has arrived for a year. If it stays unconfirmed because fees rose, use <b>Raise fee</b>.</p>` : ''}
   </div>`;
 }
 
@@ -159,6 +159,7 @@ async function findDeposits() {
   const map = S.map;
   const utxos = [];
   let from = 0;
+  let emptyRun = 0;
   for (;;) {
     const addrs = V.addresses(map, S.net, from, GAP);
     let done = 0;
@@ -175,7 +176,9 @@ async function findDeposits() {
       utxos.push({ txid: u.txid, vout: u.vout, amount: BigInt(u.value), index: s.a.index, confirmed: !!(u.status && u.status.confirmed) });
     }
     from += GAP;
-    if (from >= S.batch * GAP && !stats.some((s) => s.used)) break;
+    // Past the printed batches, stop only after 2 unused batches in a row: a skipped batch must not hide later deposits.
+    emptyRun = stats.some((s) => s.used) ? 0 : emptyRun + 1;
+    if (from >= S.batch * GAP && emptyRun >= 2) break;
     if (from > 2000) break;
   }
   utxos.sort((x, y) => x.index - y.index);
@@ -206,7 +209,7 @@ async function findDeposits() {
 
 const ACT = {
   tab: (el) => { S.tab = el.dataset.tab; render(); },
-  restart: () => { S.code = ''; S.found = null; render(); },
+  restart: () => { S.code = ''; S.found = null; S.tab = 'prepare'; S.txid = ''; render(); },
   find: async () => {
     readServer();
     S.map = val('map').trim();

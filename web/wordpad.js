@@ -88,8 +88,10 @@ document.addEventListener('click', (e) => {
   }
   if (act === 'own') {
     // A made-up passphrase may not be BIP39 words: hand both fields back to the device keyboard.
-    for (const t of ['words', 'pass']) field(pad, t)?.setAttribute('inputmode', 'text');
-    pad.hidden = true;
+    // Only the passphrase goes to the device keyboard; the 12 words stay on the page's own keys.
+    field(pad, 'pass')?.setAttribute('inputmode', 'text');
+    pad.dataset.target = 'words';
+    pad.dataset.own = '1';
     field(pad, 'pass')?.focus();
     return;
   }

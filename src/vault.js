@@ -447,6 +447,14 @@ export function keyPosition(map, key, network) {
   return i + 1;
 }
 
+// A passphrase made of BIP39 words (as 3keys generates them) is accepted however it is typed: spaces or dashes,
+// any case. Anything else is used exactly as typed, since passphrases are case-sensitive.
+export function normalizePassphrase(p) {
+  const w = String(p).trim().toLowerCase().split(/[\s-]+/).filter(Boolean);
+  if (w.length >= 4 && w.every((x) => wordlist.includes(x))) return w.join('-');
+  return String(p);
+}
+
 export function normalizeWords(text) {
   return text.toLowerCase().replace(/[^a-z\s]/g, ' ').trim().split(/\s+/).join(' ');
 }

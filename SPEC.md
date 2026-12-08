@@ -9,9 +9,9 @@ Fill it like a piggy bank, hide the keys like treasure, open it with any 2 of 3.
 |---|---|---|
 | Key card ×3 | printed blank BEFORE creation; 12 handwritten BIP39 words, "Key n of 3", handwritten wallet fingerprint and Key ID | **Yes** (words) |
 | Wallet map card ×3 | printed with the kit, one kept with each key card: wallet map QR, wallet fingerprint, all 3 Key IDs | No |
-| Passphrase ×3 | one per key (Extra safe only), generated (4 random words), memorised + written in the passphrase letter | **Yes** |
-| Passphrase letter | printed blank with the blank key cards (filled in while the keys are made) and again with the kit: 3 labelled lines, sealed, kept where no key card is | **Yes** (once filled) |
-| Receive card ×20 per batch | one address (QR + text, grouped by 4), number, wallet fingerprint, "used on ___ / amount ___" | No, private |
+| Passphrase ×3 | one per key (Extra safe only), generated: 6 random BIP39 words, lower case, joined by '-' (66 bits: a thief holding 2 cards and the map tests guesses offline, so 4 words / 44 bits was too few). Typed with spaces or capitals it still works (BIP39-word passphrases are normalised); anything else is used exactly as typed | **Yes** |
+| Passphrase letter | printed blank with the blank key cards (filled in while the keys are made) and again with the kit, in **2 copies** sealed in 2 places that hold no key card: 3 labelled lines and the exact form to write | **Yes** (once filled) |
+| Receive card ×20 per batch | one address (QR + text, grouped by 4), number, tick box, wallet fingerprint, "used on ___ / amount ___". Printed only **after all 3 key cards pass Check** against a scanned printed wallet map card (Check is the only defence against a device or setup code that slipped in a key not on the cards); the printed practice kit is exempt | No, private |
 | Vault name (optional) | a label of up to 24 characters printed next to the wallet fingerprint on every printed item; not part of the keys or wallet map, changeable and reprintable any time | No |
 | Vault birthday | set-up date (dd.mm.yyyy) on the map sheet and recovery guide; for real bitcoin also the block height estimated from the device clock (an offline device cannot ask the network), so a recovery rescan knows where to start | No |
 | Map sheet | where each key lives, where the passphrase letter is, setup date, batches printed, "swept on ___" | No |
@@ -32,7 +32,7 @@ Any wallet that imports the descriptor and 2 seeds (+ passphrases) can sweep. Te
 
 ## 3. Flows
 
-All key handling happens in the **offline** single HTML file (network blocked by CSP `connect-src 'none'`).
+All key handling happens in the **offline** single HTML file. Its CSP (`connect-src 'none'`, `img-src data:` …) blocks fetch, XHR and loads, but **not** WebRTC or top-level navigation (shown in the 08.12 review), so a CSP is not an air gap. The screens that show or take words (create's dice/words/passphrase steps, Check's card entry, Sweep's signing) therefore refuse to run while `navigator.onLine` is true; on practice networks an "I understand the risk" link overrides. Every printed item states PRACTICE COINS ONLY or REAL BITCOIN, and the page follows the network the wallet map names (coin 0 or 1) rather than the dropdown.
 
 1. **Create** (offline, on a device that never goes online again or is wiped after: the device sees all 3 keys here, so this is the riskiest moment, not the sweep). For each key: dice (~50 rolls of a d6) + `crypto.getRandomValues`, mixed by SHA-256 (either source alone is enough); or **dice only**: entropy = first 16 bytes of SHA-256(rolls as ASCII digits), the COLDCARD / SeedSigner method, so a second offline device gives the same words from the same rolls. This proves the page did not choose the words; it does not stop a compromised device from keeping them (hence the never-online device). Create opens with "print 3 blank key cards" (or 3 numbered sheets of paper), so the words have somewhere to go. Any number of rolls ≥ 50 is accepted and every roll is hashed in; past ~50 the 128-bit result cannot get stronger, extra rolls only cover a sloppy roll. Show 12 words → user copies by hand → generate passphrase. No typing back while creating (the user's call, 07.12: typing words is a keylogging risk on phones and repeats the separate card check, which stays its own step and never blocks printing).
    Create opens with a choice of three modes:
@@ -48,13 +48,13 @@ All key handling happens in the **offline** single HTML file (network blocked by
    beforehand; the finished kit has one wallet map card per key (QR + wallet fingerprint + key IDs). A compromised device
    then sees at most 1 key, which cannot spend. It only protects if all 3 keys are on different devices; the page says so.
    Fallback: "Combine" joins 3 separate key codes `3KKEY1;key=<n>;net=<network>;[…]xpub`.
-2. **Recovery check** (offline, before funding). Enter each card's words + passphrase; the page proves it is Key n of this wallet map (a wrong passphrase gives a key that is not in the map, and is refused). Three proven cards ⇒ every pair can sign, so checking each card once is equivalent to checking all three pairs. The page shows the fingerprint and addresses #1–20 to compare with the printed cards.
+2. **Recovery check** (offline, before funding). The wallet map field starts empty: scan a **printed** wallet map card (2 cards without any map cannot open the vault). Enter each card's words + passphrase; the page proves it is Key n of this wallet map (a wrong passphrase gives a key that is not in the map, and is refused). Three proven cards ⇒ every pair can sign, so checking each card once is equivalent to checking all three pairs. The page shows the fingerprint and addresses #1–20 to compare with the printed cards.
 3. **Receive** (paper only). Next unticked card, tick it.
 4. **Refill** (offline, no secrets). Scan the wallet map, print the next 20, re-show address #1 to prove it is the same wallet.
 5. **Sweep** (the only exit, retires the vault).
    1. *Prepare* (online, no keys): wallet map → find funded addresses up to last batch + 20 → one-output transaction to the user's own wallet address → unsigned PSBT as QR.
-   2. *Sign* (offline): scan PSBT, enter 2 cards + passphrases, show destination + amount + fee, sign, signed transaction as QR.
-   3. *Broadcast* (online), then *Find deposits* again: it must show nothing left.
+   2. *Sign* (offline): read the sweep code (one QR, an animated QR of numbered parts `3KP<i>/<n>:…`, or a file), show destination + amount + fee; the user types characters 9–16 of the destination read from their own wallet's screen; enter 2 cards + passphrases, sign; the signed transaction leaves the same three ways.
+   3. *Broadcast* (online). The server may lie (hide a deposit, fake a txid), so the user confirms the amount arrived **in their own wallet**, re-checks with another server if possible, and keeps the key cards until nothing has arrived for a year.
 
    4. *Raise fee* (if stuck): the helper turns the earlier sweep code into a new one with the same deposits,
       destination and lock and a higher fee (at least old fee + 1 sat/vB); any 2 cards sign it and it replaces the stuck one.
@@ -66,27 +66,38 @@ All key handling happens in the **offline** single HTML file (network blocked by
    would protect nothing and would only remove the fee bump. A lock height far above the device clock's estimate is
    flagged; a wrong lock can only delay a sweep, never redirect it.
 
-   The sweep code (`3KSWEEP1;net=…;wallet=…;to=…;fee=…;lock=…;in=txid:vout:sats:index,…`, ~340 chars for 3 deposits) carries
-   no scripts or keys: the offline page rebuilds the whole transaction from its own wallet map. A lying helper can
-   (a) give a wrong destination: caught by checking it on the user's own wallet screen; (b) lie about an amount or
-   index: the signature commits to both, so the transaction is invalid, money cannot move; (c) leave a deposit out:
-   caught by the re-scan after broadcast. v1 signs both keys on the same offline device, one after the other.
+   The sweep code (`3KSWEEP2;net=…;wallet=…;to=…;fee=…;lock=…;in=<t>:<vout>:<index>,…;tx=<raw earlier tx>,…`) carries each
+   deposit's **whole earlier transaction**. The signer hashes it to get the txid and reads the amount and script from it,
+   then rebuilds the whole transaction from its own wallet map. Why: segwit v0 signs only each input's own amount, so with
+   amounts stated by the helper (the old 3KSWEEP1) a helper that lied differently in two signing sessions could splice the
+   signatures into one sweep paying the difference as fee (proved on regtest in the 08.12 review: 0.99 of 2 BTC burnt).
+   Now a forged amount changes the earlier transaction's id, and the sweep spends a coin that does not exist (test: Core
+   rejects it, missing-inputs). 3KSWEEP1 codes are refused. A lying helper can still (a) give a wrong destination: caught
+   by the typed middle characters; (c) leave a deposit out or fake a broadcast: caught in the user's own wallet.
+   Also refused: a deposit not paying its claimed receive card, a repeated field, a fee under 1 sat/vB, over 500 deposits.
+   v1 signs both keys on the same offline device, one after the other. Taproot would sign every input's amount and avoid
+   the big code, but Sparrow and Electrum cannot recover a Taproot multisig vault today, so the format stays P2WSH.
 
 ## 4. Threats
 
 | Threat | Defence |
 |---|---|
-| Hacked or fake website | offline file, published signed hash, reproducible build |
-| Malware online | keys only offline; single output, checked on the hardware wallet screen |
+| Hacked or fake website | offline file, published hash signed with the Defenwycke key, reproducible build |
+| Malware online | key screens refuse to run online; single output, middle of the address typed from the user's own wallet screen |
+| Lying online helper | amounts read from the deposits' own earlier transactions; destination checked; arrival checked in the user's own wallet |
+| Cheating device in the setup-code chain (slips in its own key) | receive cards print only after all 3 cards pass Check |
 | Bad randomness | dice + CSPRNG mixed; dice-only mode independently checkable |
-| One location lost or robbed | 2-of-3 + passphrases |
-| Passphrase forgotten | sealed letter, 4th location |
+| One location lost or robbed | 2-of-3 + passphrases (6 words: out of reach even with 2 cards and the map) |
+| Passphrase forgotten | sealed letter in 2 copies, 2 more locations |
+| "3keys support" scam | printed on the guide, map sheet and letter: no support, nobody genuine asks for words |
 | Author disappears | standard descriptor, recover in Sparrow / Core |
-| Copy mistakes | word confirmation, 3-pair recovery check |
+| Copy mistakes | the separate card check, required before the receive cards print |
 | Sweep stuck as fees rise | RBF signalled; Raise fee re-signs with 2 cards |
 | Fee sniping (miner reorg for fees) | nLockTime = current height |
 
-Not defended: a user who types words into another site or reads them to a scammer.
+Not defended: a user who types words into another site or reads them to a scammer; malware on the device used to
+create or sign (that is why it must stay offline). 2-of-3 here protects against loss and theft of a card, not against
+a compromised creation device: say so plainly.
 
 ## 5. Status
 
