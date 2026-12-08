@@ -49,33 +49,13 @@ td, th { border-bottom: 1px solid var(--line); padding: 6px 4px; text-align: lef
 .card { border: 1px dashed #78716c; color: #1c1917; background: #fff; overflow: hidden; }
 .card .head { display: flex; justify-content: space-between; align-items: center; font-weight: 700; }
 .card svg { display: block; width: 100%; height: auto; }
-/* receive cards: 3.5 x 2 in, 2 x 5 per page */
-.rgrid { display: grid; grid-template-columns: repeat(2, 3.5in); grid-auto-rows: 2in; gap: 0; }
-.rcard { width: 3.5in; height: 2in; padding: 0.14in; display: flex; gap: 0.12in; }
-.rcard .q { width: 1.15in; flex-shrink: 0; display: flex; flex-direction: column; justify-content: center; }
-.rcard .t { flex-grow: 1; display: flex; flex-direction: column; gap: 4px; font-size: 9pt; min-width: 0; }
-.rcard .n { font-size: 15pt; font-weight: 700; }
-.rcard .a { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 8.5pt; line-height: 1.35; word-spacing: 0.2em; }
-.rcard .u { margin-top: auto; font-size: 8pt; color: #44403c; }
 .scanbtn { margin-top: 6px; }
 .scanner { position: fixed; inset: 0; background: rgba(0, 0, 0, .85); display: flex; align-items: center; justify-content: center; z-index: 10; }
 .scanbox { background: #fff; padding: 16px; max-width: 520px; width: 92%; }
 .scanbox video { width: 100%; background: #000; display: block; }
 .scanbox .photo { display: inline-block; border: 1.5px solid #1c1917; padding: 10px 16px; font-weight: 700; cursor: pointer; }
 @media print { .scanner { display: none; } }
-.mcard { width: 7in; height: 3in; padding: 0.2in; display: flex; gap: 0.25in; }
-.mcard .q { width: 2.6in; flex-shrink: 0; }
-.mcard .t { display: flex; flex-direction: column; gap: 8px; font-size: 10.5pt; }
-.mcard .n { font-size: 20pt; font-weight: 700; }
-.mcard .ids { margin-top: auto; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 9.5pt; line-height: 1.5; }
 /* key cards: 7 x 4.5 in, 2 per page */
-.kcard { width: 7in; height: 4.5in; padding: 0.3in; display: flex; flex-direction: column; gap: 0.12in; margin-bottom: 0.4in; font-size: 10pt; }
-.kcard .pill { background: #1c1917; color: #fff; padding: 4px 10px; font-size: 10pt; letter-spacing: 0.06em; }
-.kcard .body { display: flex; gap: 0.25in; flex-grow: 1; }
-.kcard .lines { flex-grow: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 0.25in; align-content: start; }
-.kcard .lines div { border-bottom: 1px solid #78716c; height: 0.34in; display: flex; align-items: flex-end; font-family: ui-monospace, Menlo, Consolas, monospace; color: #57534e; font-size: 9pt; }
-.kcard .qr { width: 1.9in; flex-shrink: 0; font-size: 8pt; color: #44403c; text-align: center; }
-.kcard .foot { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.15in; font-size: 8.5pt; border-top: 1px solid #a8a29e; padding-top: 0.08in; }
 .doc { font-size: 10.5pt; line-height: 1.45; color: #1c1917; }
 .doc h2 { font-size: 16pt; margin: 0 0 6pt; }
 .doc h3 { font-size: 12pt; margin: 12pt 0 4pt; }
@@ -136,18 +116,8 @@ button.big small { display: block; font-weight: 400; font-size: 14px; opacity: 0
 .items { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
 .items button { text-align: left; min-height: 40px; font-size: 15px; }
 .tab2 { font-weight: 600; padding: 8px 18px; border: 2px dashed var(--line); color: var(--muted); min-height: 44px; display: inline-flex; align-items: center; }
-.rcard .n { display: flex; align-items: center; gap: 0.07in; }
-.tick { display: inline-block; width: 0.16in; height: 0.16in; border: 1.5px solid #1c1917; }
-.kcard .lines div { height: 0.42in; }
-.kcard .side { display: flex; flex-direction: column; gap: 0.1in; text-align: left; font-size: 9pt; color: #1c1917; }
-.kcard .bigkey { font-size: 34pt; font-weight: 800; line-height: 1; letter-spacing: -0.01em; }
-.kcard .bigkey small { font-size: 12pt; font-weight: 600; margin-left: 0.06in; color: #57534e; }
-.kcard .fill { font-size: 9.5pt; }
-.kcard .note { margin-top: auto; font-size: 8.5pt; color: #44403c; border-top: 1px dashed #a8a29e; padding-top: 0.06in; }
 .brand .ver { margin-left: 8px; }
 .card svg.plogo { display: inline-block; width: 0.26in; height: 0.08in; }
-.kcard .bigkey { font-size: 30pt; white-space: nowrap; }
-.card .head { gap: 0.08in; } .rcard .n { font-size: 13pt; }
 .qrpass { max-width: 340px; } .qrpass svg { display: block; width: 100%; height: auto; }
 a.brand { color: var(--ink); text-decoration: none; }
 .nosel { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -157,7 +127,6 @@ a.brand { color: var(--ink); text-decoration: none; }
 .doc .map .k { margin: 2pt 0 2pt 8pt; }
 .doc .map .k b { font-family: system-ui, sans-serif; }
 .doc .map .k u { text-decoration-thickness: 1.5px; }
-.k1 { color: #b45309; } .k2 { color: #1d4ed8; } .k3 { color: #15803d; }
 .keyqrs { display: grid; grid-template-columns: 1fr; gap: 6pt; }
 .kq { display: flex; gap: 10pt; align-items: center; border: 1.5px solid currentColor; padding: 6pt; break-inside: avoid; }
 .kq .q { width: 1.15in; flex: none; color: #000; }
@@ -165,15 +134,104 @@ a.brand { color: var(--ink); text-decoration: none; }
 .kq .muted { color: #57534e; }
 /* What each printed QR is for, in words, right under it. */
 .qlab { margin-top: 3px; text-align: center; font-size: 7pt; font-weight: 700; letter-spacing: .08em; color: #1c1917; }
-.mcard .qlab { font-size: 9pt; }
-.mcard .q { width: 2.3in; }
 .qsub { margin-top: 1px; text-align: center; font-size: 7.5pt; color: #44403c; }
 /* Map sheet: the wallet map QR to scan on online devices (it sits on no secret). */
-.mapqr { display: flex; gap: 14px; align-items: center; margin: 8px 0; }
-.mapqr .q { width: 1.2in; flex: none; text-align: center; }
-.mapqr .q svg { width: 100%; height: auto; }
-.mapqr p { font-size: 9.5pt; margin: 0; }
 /* Passphrase fields: hidden like a password, but not a password field, so no browser offers to save it. */
 .secret { -webkit-text-security: disc; text-security: disc; }
 /* /3keys/next/ only: a development build is never mistaken for a signed release. */
 .devbuild { background: #b91c1c; color: #fff; padding: 8px 12px; font-size: 14px; }
+
+/* ---------- printed kit, beginner layout (09.12) ----------
+   Fits A4 and Letter at 0.5in margins: 7.2in x 9.9in per sheet. Key colours print with borders and text, not only
+   fills (a printer may drop backgrounds), and every coloured mark also says its key number. */
+.sheet, .sheet * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.k1 { --kc: #c2410c; } .k2 { --kc: #1d4ed8; } .k3 { --kc: #15803d; }
+.k1, .k2, .k3 { color: var(--kc); }
+.stephead { display: flex; align-items: center; gap: 0.1in; font-size: 11pt; font-weight: 800; color: #1c1917; margin: 0 0 0.08in; }
+.badge { flex: none; min-width: 0.3in; height: 0.3in; padding: 0 0.05in; box-sizing: border-box; border-radius: 0.15in; border: 2px solid #1c1917; background: #1c1917; color: #fff; font-weight: 800; font-size: 11pt; display: inline-flex; align-items: center; justify-content: center; }
+.sheetnote { font-size: 9pt; color: #44403c; margin: 0 0 0.08in; }
+
+/* Start here */
+.start h1 { font-size: 26pt; margin: 0.06in 0 0.04in; line-height: 1.1; }
+.start .starthead { display: flex; justify-content: space-between; align-items: center; font-weight: 800; letter-spacing: 0.12em; font-size: 9.5pt; }
+.start .lead { font-size: 12pt; margin: 0 0 0.14in; }
+.start .steps { display: flex; flex-direction: column; }
+.start .st { display: flex; gap: 0.14in; position: relative; padding-bottom: 0.16in; }
+.start .st:not(:last-child)::before { content: ""; position: absolute; left: 0.17in; top: 0.36in; bottom: 0.02in; width: 2px; background: #1c1917; }
+.start .st .badge { width: 0.36in; height: 0.36in; border-radius: 50%; font-size: 13pt; }
+.start .st b { font-size: 12.5pt; }
+.start .st p { margin: 0.03in 0 0; font-size: 10.5pt; color: #292524; }
+.start .lanes { display: flex; flex-direction: column; gap: 0.06in; margin-top: 0.08in; }
+.lane { display: flex; align-items: center; gap: 0.1in; font-size: 10pt; }
+.kchip { flex: none; width: 0.8in; border: 2.5px solid var(--kc); color: var(--kc); font-weight: 800; padding: 0.03in 0.06in; font-size: 10pt; }
+.lane .arrow { font-weight: 800; font-size: 14pt; }
+.lane .place { color: #44403c; }
+.rules { border: 2.5px solid #b91c1c; padding: 0.1in 0.14in; margin-top: 0.1in; }
+.rules > b { color: #b91c1c; font-size: 11pt; }
+.rules > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.15in; }
+.rules p { margin: 0.04in 0 0; font-size: 9.5pt; }
+.madewith { font-size: 8.5pt; color: #57534e; margin-top: 0.08in; }
+
+/* Key cards: 3 to a sheet */
+.kcard { width: 7.2in; height: 3.05in; box-sizing: border-box; display: flex; border: 2.5px solid var(--kc); margin-bottom: 0.12in; font-size: 9pt; color: #1c1917; }
+.kcard .band { flex: none; width: 0.85in; border-right: 2.5px solid var(--kc); display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--kc); font-weight: 800; }
+.kcard .band span { font-size: 50pt; line-height: 1; }
+.kcard .band small { font-size: 9pt; letter-spacing: 0.08em; }
+.kcard .mid { flex: 1; min-width: 0; padding: 0.1in 0.14in; display: flex; flex-direction: column; gap: 0.06in; }
+.kcard .head { display: flex; justify-content: space-between; align-items: center; font-weight: 800; font-size: 11pt; color: var(--kc); }
+.kcard .pill { background: #1c1917; color: #fff; border: 1px solid #1c1917; padding: 2px 8px; font-size: 8.5pt; letter-spacing: 0.06em; }
+.kcard .lines { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-flow: column; grid-template-rows: repeat(4, 1fr); column-gap: 0.16in; }
+.kcard .lines div { border-bottom: 1.2px solid #57534e; display: flex; align-items: flex-end; gap: 0.06in; padding-bottom: 1px; }
+.kcard .lines span { font-family: ui-monospace, Menlo, Consolas, monospace; color: #57534e; font-size: 8.5pt; }
+.kcard .lines b { font-size: 11pt; color: #1c1917; }
+.kcard .foot { font-size: 8pt; color: #292524; line-height: 1.35; border-top: 1px solid #a8a29e; padding-top: 0.04in; }
+.kcard .side { flex: none; width: 1.5in; border-left: 1px solid #d6d3d1; padding: 0.08in; display: flex; flex-direction: column; align-items: center; gap: 0.03in; }
+.kcard .side .q { width: 1.2in; color: #000; }
+.kcard .side .qsub { font-size: 7pt; text-align: center; color: #44403c; }
+.kcard .goes { margin-top: auto; text-align: center; font-weight: 800; font-size: 10pt; color: var(--kc); border: 2px solid var(--kc); padding: 0.03in 0.08in; }
+
+/* Receive cards: 20 to a sheet, 4 x 5 */
+.rgrid { display: grid; grid-template-columns: repeat(4, 1.8in); grid-auto-rows: 1.84in; border-top: 1px dashed #78716c; border-left: 1px dashed #78716c; }
+.rcard { border: 0; border-right: 1px dashed #78716c; border-bottom: 1px dashed #78716c; box-sizing: border-box; padding: 0.07in 0.08in; display: flex; flex-direction: column; align-items: center; gap: 0.02in; }
+.rcard .head { width: 100%; display: flex; justify-content: space-between; align-items: center; font-weight: 800; }
+.rcard .n { font-size: 13pt; }
+.rcard .used { font-size: 7.5pt; font-weight: 600; display: inline-flex; align-items: center; gap: 0.04in; }
+.tick { display: inline-block; width: 0.15in; height: 0.15in; border: 1.5px solid #1c1917; }
+.rcard .q { width: 0.8in; color: #000; }
+.rcard .qlab { font-size: 6.5pt; margin: 0; }
+.rcard .a { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 6.8pt; line-height: 1.25; text-align: center; word-spacing: 0.1em; }
+.rcard .u { margin-top: auto; font-size: 6pt; text-align: center; color: #44403c; line-height: 1.25; }
+
+/* Wallet map cards (each key on its own device): 3 to a sheet */
+.mcard { width: 7.2in; height: 2.9in; box-sizing: border-box; padding: 0.16in; display: flex; gap: 0.22in; border: 2.5px solid var(--kc); outline: 1px dashed #78716c; outline-offset: 0.04in; margin-bottom: 0.12in; color: #1c1917; }
+.mcard .q { width: 2.2in; flex: none; color: #000; }
+.mcard .t { display: flex; flex-direction: column; gap: 6px; font-size: 10pt; }
+.mcard .n { font-size: 14pt; font-weight: 800; color: var(--kc); }
+.mcard .ids { margin-top: auto; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 9pt; }
+
+/* Map sheet: one page */
+.mapsheet h2 { margin-bottom: 2pt; }
+.mapqr { display: flex; gap: 14px; align-items: center; margin: 6px 0; border: 1.5px solid #1c1917; padding: 8px 10px; }
+.mapqr .q { width: 1.05in; flex: none; text-align: center; color: #000; }
+.mapqr .q svg { width: 100%; height: auto; }
+.mapqr p { font-size: 10pt; margin: 0; }
+.mrows { display: flex; flex-direction: column; gap: 5px; }
+.mrows.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 0.2in; }
+.mrow { display: flex; align-items: flex-end; gap: 0.1in; min-height: 0.28in; }
+.mapsheet h3 { margin: 8pt 0 3pt; }
+.mrows.two .lab { width: 1.3in; }
+.mrow .fillin { flex: 1; border-bottom: 1.5px solid currentColor; min-height: 0.26in; color: #1c1917; font-size: 10pt; display: flex; align-items: flex-end; }
+.mrow.k1 .fillin, .mrow.k2 .fillin, .mrow.k3 .fillin { border-color: var(--kc); }
+.mrow .lab { flex: none; width: 1.45in; white-space: nowrap; font-weight: 700; color: #1c1917; }
+.mrow .when { flex: none; width: 1.3in; border-bottom: 1.5px solid #a8a29e; font-size: 8.5pt; color: #57534e; }
+.abcd { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.12in; font-size: 9.5pt; border: 1.5px solid #a8a29e; padding: 0.08in 0.1in; }
+.abcd span { display: block; font-size: 18pt; font-weight: 900; line-height: 1.1; }
+.doc .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.2in; font-size: 9.5pt; margin-top: 8pt; }
+.doc .small { font-size: 9pt; margin: 6pt 0 2pt; }
+.doc .extra { font-weight: 800; font-size: 9pt; letter-spacing: 0.04em; border: 1.5px solid #1c1917; padding: 4pt 6pt; display: inline-block; margin: 0 0 6pt; }
+/* On screen, each key wears the same colour as its printed card. */
+h1 .kchip { display: inline-block; width: auto; font-size: 0.6em; vertical-align: middle; padding: 2px 8px; }
+.rcard .pl { font-size: 6.5pt; letter-spacing: 0.06em; }
+.rcard .a { margin-top: 0.02in; }
+.mrows.two .lab { width: auto; }
+.mapqr .q { width: 1.15in; }
