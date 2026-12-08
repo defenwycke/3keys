@@ -115,5 +115,44 @@ check('sweep size: P2PKH destination counted at 34 bytes (25-byte script)', V.sw
   check('animated QR: a misread part fails the checksum', !col3(bad)?.done);
 }
 
+// Round-4 review: the combine card is bounded, and Raise fee works from the signed transaction.
+{
+  const btc = await import('@scure/btc-signer');
+  const { hexToBytes } = await import('@noble/hashes/utils.js');
+  const net = 'testnet';
+  const ws = [0, 1, 2].map(() => V.newMnemonic(''));
+  const keys = ws.map((w) => V.keyFromMnemonic(w, '', net));
+  const map = V.walletMap(keys);
+  const addr = V.addresses(map, net, 0, 30);
+  // A made-up earlier transaction paying receive cards #3 and #5.
+  const prev = new btc.Transaction({ allowUnknownInputs: true });
+  prev.addOutputAddress(addr[2].address, 50000n, btc.TEST_NETWORK);
+  prev.addOutputAddress(addr[4].address, 70000n, btc.TEST_NETWORK);
+  prev.addInput({ txid: hexToBytes('11'.repeat(32)), index: 0, finalScriptSig: new Uint8Array([0x51]) });
+  const prevHex = prev.hex;
+  const txid = V.rawTxid(prevHex);
+  const utxos = [{ txid, vout: 0, index: 2, amount: 50000n }, { txid, vout: 1, index: 4, amount: 70000n }];
+  const code = (card, dest = addr[card]?.address) => V.encodeSweepCode({ network: net, wallet: V.walletFingerprint(map), destination: dest, fee: 1000n, lockTime: 100, utxos, txs: { [txid]: prevHex }, toCard: card });
+  let ok = true; try { V.decodeSweepCode(code(5)); } catch { ok = false; }
+  check('combine into the next card after the deposits is accepted', ok);
+  const far = V.addresses(map, net, 5000, 1)[0].address;
+  let refused = false; try { V.decodeSweepCode(code(5000, far)); } catch (e) { refused = /too far/.test(e.message); }
+  check('combine into a card far beyond the deposits is refused (round 4)', refused);
+  // Sign a combine sweep with 2 cards, then rebuild the sweep code from the signed transaction alone.
+  const req = V.decodeSweepCode(code(5));
+  const built = V.buildSweep(map, net, req.utxos, req.destination, { fee: req.fee, lockTime: req.lockTime });
+  let psbt = built.psbt;
+  for (const k of [keys[0], keys[2]]) psbt = V.signSweep(psbt, k, map, net);
+  const hex = V.finalizeSweep(psbt);
+  const again = V.decodeSweepCode(V.sweepCodeFromSigned(hex, map, net, { [txid]: prevHex }));
+  check('Raise fee from the signed transaction: same deposits, destination, fee, lock and combine card',
+    again.destination === req.destination && again.fee === req.fee && again.lockTime === req.lockTime && again.toCard === 5
+    && again.utxos.map((u) => `${u.vout}:${u.index}`).join() === '0:2,1:4', JSON.stringify({ toCard: again.toCard, fee: String(again.fee) }));
+  const bumped = V.decodeSweepCode(V.bumpSweepCode(V.sweepCodeFromSigned(hex, map, net, { [txid]: prevHex }), 5).code);
+  check('…and its fee can then be raised', bumped.fee > req.fee && bumped.toCard === 5);
+  let foreign = false; try { V.sweepCodeFromSigned(hex, V.walletMap([0, 1, 2].map(() => V.keyFromMnemonic(V.newMnemonic(''), '', net))), net, { [txid]: prevHex }); } catch (e) { foreign = /not in this vault/.test(e.message); }
+  check('a signed transaction from another vault is refused', foreign);
+}
+
 console.log(failures ? `\n${failures} FAILED` : '\nALL PASSED');
 process.exit(failures ? 1 : 0);

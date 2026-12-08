@@ -198,6 +198,11 @@ export function buildSweep(map, network, utxos, destination, { feeRate, fee: fix
 // A lie about the lock height can only delay the sweep; 2 cards can sign a new one at any time.
 
 export const MAX_SWEEP_INPUTS = 500; // ~53,000 vB: well inside the 100,000 vB standard limit
+// Receive cards the online helper looks through at most. Shared with the signer's combine check.
+export const SCAN_LIMIT = 2000;
+// A combine may only go to a card close to the deposits it collects: a card far beyond them is one that neither
+// 3keys nor a recovery wallet's gap limit (20) would ever look at, and the money would be lost from view.
+export const COMBINE_AHEAD = 20;
 const HEX_RE = /^(?:[0-9a-f]{2})+$/;
 
 // utxos: [{ txid, vout, index }]; txs: { [txid]: rawHex } for every txid used.
@@ -212,6 +217,11 @@ export function encodeSweepCode({ network, wallet, destination, fee, lockTime = 
 }
 
 // txid of a raw transaction (hex): what the deposit's txid must be.
+export function inputTxids(hex) {
+  const tx = btc.Transaction.fromRaw(hexToBytes(hex), { allowUnknownOutputs: true, disableScriptCheck: true });
+  return Array.from({ length: tx.inputsLength }, (_, i) => bytesToHex(tx.getInput(i).txid));
+}
+
 export function rawTxid(hex) {
   return btc.Transaction.fromRaw(hexToBytes(hex), { allowUnknownOutputs: true, allowUnknownInputs: true, disableScriptCheck: true, allowLegacyWitnessUtxo: true }).id;
 }
@@ -229,6 +239,46 @@ export function bumpSweepCode(text, feeRate) {
   const total = r.utxos.reduce((t, u) => t + u.amount, 0n);
   if (total - fee < 546n) throw new Error('balance too small for this fee');
   return { code: encodeSweepCode({ ...r, fee }), oldFee: r.fee, fee, vsize };
+}
+
+// Raise fee without the earlier sweep code: rebuild it from the signed sweep, the wallet map and the deposits'
+// earlier transactions (fetched online by the helper). Same deposits, destination, lock and combine card. The
+// offline signer checks everything again, so nothing here needs to be trusted.
+export function sweepCodeFromSigned(signedHex, map, network, prevTxs) {
+  const parsed = parseWalletMap(map, network);
+  const net = NETWORKS[network];
+  const tx = btc.Transaction.fromRaw(hexToBytes(signedHex), { allowUnknownOutputs: true, disableScriptCheck: true });
+  if (tx.outputsLength !== 1) throw new Error('that is not a 3keys sweep: it must have exactly one output');
+  const want = new Map(); // output script hex → its inputs
+  const inputs = [];
+  for (let i = 0; i < tx.inputsLength; i++) {
+    const inp = tx.getInput(i);
+    const txid = bytesToHex(inp.txid);
+    const hex = prevTxs[txid];
+    if (!hex) throw new Error('missing an earlier transaction');
+    const prev = btc.Transaction.fromRaw(hexToBytes(hex), { allowUnknownOutputs: true, allowUnknownInputs: true, disableScriptCheck: true, allowLegacyWitnessUtxo: true });
+    if (prev.id !== txid) throw new Error('an earlier transaction does not match its id');
+    const out = prev.getOutput(inp.index);
+    const u = { txid, vout: inp.index, amount: out.amount, index: -1 };
+    inputs.push(u);
+    const k = bytesToHex(out.script);
+    want.set(k, [...(want.get(k) || []), u]);
+  }
+  const dest = bytesToHex(tx.getOutput(0).script);
+  let toCard;
+  let left = inputs.length;
+  for (let i = 0; i < SCAN_LIMIT && (left || toCard === undefined); i++) {
+    const s = bytesToHex(payment(parsed, i).script);
+    for (const u of want.get(s) || []) { u.index = i; left--; }
+    if (s === dest) toCard = i;
+    if (!left && toCard === undefined && i > Math.max(...inputs.map((u) => u.index)) + COMBINE_AHEAD) break;
+  }
+  if (left) throw new Error('this sweep spends something that is not in this vault (or beyond its first receive cards)');
+  const total = inputs.reduce((t, u) => t + u.amount, 0n);
+  const out = tx.getOutput(0);
+  const destination = btc.Address(net.btc).encode(btc.OutScript.decode(out.script));
+  const txs = Object.fromEntries(inputs.map((u) => [u.txid, prevTxs[u.txid]]));
+  return encodeSweepCode({ network, wallet: walletFingerprint(map), destination, fee: total - out.amount, lockTime: tx.lockTime, utxos: inputs, txs, toCard });
 }
 
 export function decodeSweepCode(text) {
@@ -271,6 +321,9 @@ export function decodeSweepCode(text) {
   btc.Address(NETWORKS[f.net].btc).decode(f.to); // throws on a bad or wrong-network address
   if (f.card !== undefined && !/^\d{1,10}$/.test(f.card)) throw new Error('sweep code: bad card number');
   const toCard = f.card === undefined ? undefined : Number(f.card);
+  if (toCard !== undefined && (toCard > Math.max(...utxos.map((u) => u.index)) + COMBINE_AHEAD || toCard >= SCAN_LIMIT)) {
+    throw new Error(`sweep code: combines into receive card #${toCard + 1}, too far beyond the deposits it collects. Do not sign it.`);
+  }
   return { network: f.net, wallet: f.wallet, destination: f.to, fee: BigInt(f.fee), lockTime, utxos, txs, toCard };
 }
 
@@ -308,10 +361,15 @@ export function signSweep(psbt, key, map, network) {
   const tx = btc.Transaction.fromPSBT(psbt);
   let signed = 0;
   for (let i = 0; i < tx.inputsLength; i++) {
-    const leg = (tx.getInput(i).bip32Derivation || []).find(([, d]) => d.fingerprint === key.fingerprint);
-    if (!leg) continue;
-    const child = key.master.derive(leg[1].path.map((n) => (n >= H ? `${n - H}'` : `${n}`)).reduce((a, s) => `${a}/${s}`, 'm'));
-    if (bytesToHex(child.publicKey) !== bytesToHex(leg[0])) throw new Error('key mismatch on input ' + i);
+    // Match on the derived public key, not only the 4-byte fingerprint: two keys may share a fingerprint.
+    const legs = (tx.getInput(i).bip32Derivation || []).filter(([, d]) => d.fingerprint === key.fingerprint);
+    if (!legs.length) continue;
+    let child = null;
+    for (const [pub, d] of legs) {
+      const c = key.master.derive(d.path.map((n) => (n >= H ? `${n - H}'` : `${n}`)).reduce((a, s) => `${a}/${s}`, 'm'));
+      if (bytesToHex(c.publicKey) === bytesToHex(pub)) { child = c; break; }
+    }
+    if (!child) throw new Error('key mismatch on input ' + i);
     if (tx.signIdx(child.privateKey, i)) signed++;
   }
   if (!signed) throw new Error('this key signed nothing');

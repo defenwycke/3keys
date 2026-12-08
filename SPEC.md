@@ -48,7 +48,7 @@ All key handling happens in the **offline** single HTML file. Its CSP (`connect-
    beforehand; the finished kit has one wallet map card per key (QR + wallet fingerprint + key IDs). A compromised device
    then sees at most 1 key, which cannot spend. It only protects if all 3 keys are on different devices; the page says so.
    Fallback: "Combine" joins 3 separate key codes `3KKEY1;key=<n>;net=<network>;[…]xpub`.
-2. **Recovery check** (offline, before funding). The wallet map field starts empty: scan a **printed** wallet map card (2 cards without any map cannot open the vault); without a camera, paste the map and type the fingerprint printed on the card. Each key on its own device: each device checks its own card, and the last one prints the receive cards once the user confirms the others passed. Lost every map card: **rebuild** it from all 3 key cards (any order; the fingerprint written on the cards picks the right result). Enter each card's words + passphrase; the page proves it is Key n of this wallet map (a wrong passphrase gives a key that is not in the map, and is refused). Three proven cards ⇒ every pair can sign, so checking each card once is equivalent to checking all three pairs. The page shows the fingerprint and addresses #1–20 to compare with the printed cards.
+2. **Recovery check** (offline, before funding). The wallet map field starts empty: scan a **printed** wallet map card (2 cards without any map cannot open the vault); without a camera, paste the map and type the fingerprint printed on the card. Each key on its own device: each device checks its own card, and the last one prints the receive cards once the user confirms the others passed. Lost every map card: **rebuild** it from all 3 key cards (any order; the wallet fingerprint, printed on the receive cards and map sheet and written on the key cards, picks the right result). The map cards, map sheet and guide can be printed again from a wallet map alone (Check my cards), no keys needed. Enter each card's words + passphrase; the page proves it is Key n of this wallet map (a wrong passphrase gives a key that is not in the map, and is refused). Three proven cards ⇒ every pair can sign, so checking each card once is equivalent to checking all three pairs. The page shows the fingerprint, and addresses #1–20 only once all 3 cards have passed (so nobody funds an unproven vault from the screen).
 3. **Receive** (paper only). Next unticked card, tick it.
 4. **Refill** (offline, no secrets). Scan the wallet map, print the next 20, re-show address #1 to prove it is the same wallet.
 5. **Sweep** (the only exit, retires the vault).
@@ -56,8 +56,9 @@ All key handling happens in the **offline** single HTML file. Its CSP (`connect-
    2. *Sign* (offline): read the sweep code (one QR, an animated QR of numbered parts `3KP<i>/<n>:…`, or a file), show destination + amount + fee; the user types characters 9–16 of the destination read from their own wallet's screen; enter 2 cards + passphrases, sign; the signed transaction leaves the same three ways.
    3. *Broadcast* (online). The server may lie (hide a deposit, fake a txid), so the user confirms the amount arrived **in their own wallet**, re-checks with another server if possible, and keeps the key cards until nothing has arrived for a year.
 
-   4. *Raise fee* (if stuck): the helper turns the earlier sweep code into a new one with the same deposits,
-      destination and lock and a higher fee (at least old fee + 1 sat/vB); any 2 cards sign it and it replaces the stuck one.
+   4. *Raise fee* (if stuck): the helper turns the earlier sweep code, or the signed transaction plus the wallet map
+      (it refetches the deposits' earlier transactions), into a new code with the same deposits, destination, lock and
+      combine card and a higher fee (at least old fee + 1 sat/vB); any 2 cards sign it and it replaces the stuck one.
 
    Every sweep signals replace-by-fee (sequence `0xfffffffd`) and sets nLockTime to the current block height
    (anti-fee-sniping, as Bitcoin Core does). RBF is not a theft risk here: a replacement needs 2 key cards' signatures,
@@ -75,9 +76,11 @@ All key handling happens in the **offline** single HTML file. Its CSP (`connect-
    rejects it, missing-inputs). 3KSWEEP1 codes are refused. A lying helper can still (a) give a wrong destination: caught
    by the typed middle characters; (c) leave a deposit out or fake a broadcast: caught in the user's own wallet.
    Also refused: a deposit not paying its claimed receive card, a repeated field, a fee under 1 sat/vB, over 500 deposits.
-   The helper picks deposits: by default every deposit worth more than the fee it adds (~106 vB each), at most the
+   The helper picks deposits: by default every **confirmed** deposit worth more than the fee it adds (an unconfirmed
+   one may come from a transaction its sender can replace, which would hold the sweep up) (~106 vB each), at most the
    500 largest, so dust cannot jam a vault; the user can untick any (then the vault is not empty). **Combine**
-   (`card=<index>` in the sweep code; the signer checks it is its own map's card, or refuses) sends the picked deposits to the vault's next unused receive card instead (cheap at low fee rates; the offline
+   (`card=<index>` in the sweep code; the signer checks it is its own map's card and at most 20 cards past the highest
+   deposit it collects, so a lying helper cannot park the vault where no scan or gap limit looks, or refuses) sends the picked deposits to the vault's next unused receive card instead (cheap at low fee rates; the offline
    page recognises its own card and says the vault stays open). A fee over 5% of the amount, or over 500 sat/vB,
    must be ticked as accepted. The destination's middle (characters 9–16) is hidden until typed or scanned from the
    user's own wallet. Animated QR parts carry the code's id (`3KP<i>/<n>/<id>:`) and the joined code is checked.
@@ -100,7 +103,8 @@ All key handling happens in the **offline** single HTML file. Its CSP (`connect-
 | "3keys support" scam | printed on the guide, map sheet and letter: no support, nobody genuine asks for words |
 | Author disappears | standard descriptor, recover in Sparrow / Core |
 | Copy mistakes | the separate card check, required before the receive cards print |
-| Sweep stuck as fees rise | RBF signalled; Raise fee re-signs with 2 cards |
+| Sweep stuck as fees rise | RBF signalled; Raise fee re-signs with 2 cards, from the sweep code or the signed transaction |
+| Another site frames the page | both pages refuse to run inside a frame |
 | Fee sniping (miner reorg for fees) | nLockTime = current height |
 
 Not defended: a user who types words into another site or reads them to a scammer; malware on the device used to

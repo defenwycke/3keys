@@ -11,7 +11,10 @@ const codeId = (text) => bytesToHex(sha256(utf8ToBytes(text))).slice(0, 8);
 export const MANY_FRAMES = 20; // beyond this, an animated code takes too long to scan: use the file
 
 const ONE = 1100; // characters that still scan easily as one code on a phone screen
-const PART = 700; // characters per animated frame
+const PART = 1000; // characters per animated frame (low error correction still reads well from a screen)
+// Frames are drawn one at a time as the code loops, not all at once: a big sweep code can have hundreds.
+const ANIM = new Map();
+let animKey = 0;
 
 export function qrParts(text) {
   if (text.length <= ONE) return [text];
@@ -23,8 +26,11 @@ export function qrParts(text) {
 export function qrBlock(text) {
   const parts = qrParts(text);
   if (parts.length === 1) return `<div class="qrpass">${encodeQR(text, 'svg', { ecc: 'low' })}</div>`;
-  return `<div class="qrpass anim" data-n="${parts.length}">
-    ${parts.map((p, i) => `<div class="frame"${i ? ' hidden' : ''}>${encodeQR(p, 'svg', { ecc: 'low' })}</div>`).join('')}
+  const key = String(++animKey);
+  ANIM.set(key, parts);
+  if (ANIM.size > 8) ANIM.delete(ANIM.keys().next().value);
+  return `<div class="qrpass anim" data-n="${parts.length}" data-k="${key}" data-i="0">
+    <div class="frame">${encodeQR(parts[0], 'svg', { ecc: 'low' })}</div>
     <p class="muted">Animated code: ${parts.length} parts, shown in turn. Hold the other device's camera on it until it has them all.</p>
     ${parts.length > MANY_FRAMES ? `<p class="bad">This code is big (${parts.length} parts): scanning it could take minutes. Save it as a file instead and move it on a USB stick or SD card.</p>` : ''}
   </div>`;
@@ -33,10 +39,11 @@ export function qrBlock(text) {
 // One timer drives every animated code on the page.
 if (typeof document !== 'undefined') setInterval(() => {
   for (const a of document.querySelectorAll('.qrpass.anim')) {
-    const f = [...a.querySelectorAll('.frame')];
-    const i = f.findIndex((x) => !x.hidden);
-    f[i].hidden = true;
-    f[(i + 1) % f.length].hidden = false;
+    const parts = ANIM.get(a.dataset.k);
+    if (!parts) continue;
+    const i = (Number(a.dataset.i) + 1) % parts.length;
+    a.dataset.i = String(i);
+    a.querySelector('.frame').innerHTML = encodeQR(parts[i], 'svg', { ecc: 'low' });
   }
 }, 450);
 

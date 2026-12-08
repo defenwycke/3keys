@@ -109,8 +109,8 @@ try {
   const code = await online.inputValue('#code');
   const height = await rpc('getblockcount');
   check('helper writes a sweep code carrying the earlier transactions', code.startsWith('3KSWEEP2;net=regtest') && /;tx=[0-9a-f]+/.test(code), `${code.length} chars`);
-  const frames = await online.$$eval('.qrpass.anim .frame', (f) => f.length);
-  check('a sweep code too big for one QR is shown as an animated QR', code.length <= 1100 ? frames === 0 : frames === Math.ceil(code.length / 700), `${frames} frames`);
+  const frames = await online.$eval('.qrpass', (q) => (q.classList.contains('anim') ? Number(q.dataset.n) : 0));
+  check('a sweep code too big for one QR is shown as an animated QR', code.length <= 1100 ? frames === 0 : frames === Math.ceil(code.length / 1000), `${frames} frames`);
   check('sweep code locks to the current height (anti-fee-sniping)', code.includes(`;lock=${height};`), `lock=${height}`);
 
   const offCombine = await browser.newPage();

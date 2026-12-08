@@ -15,6 +15,11 @@ const GAP = 20;
 
 const S = { tab: 'prepare', net: 'testnet', server: SERVERS.testnet, map: '', batch: 1, dest: '', found: null, feeRate: null, code: '', err: '', busy: '', txid: '' };
 const app = document.getElementById('app');
+// Never run inside another site's frame: it could lay its own buttons over this page.
+if (window.top !== window.self) {
+  app.textContent = '3keys does not run inside another page. Open it on its own, from its own address or saved file.';
+  throw new Error('framed');
+}
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const val = (id) => (document.getElementById(id) || {}).value || '';
 const group4 = (a) => a.match(/.{1,4}/g).join(' ');
@@ -70,7 +75,8 @@ function prepare() {
     <p class="muted">Wallet <b class="mono">${f.wallet}</b> · checked receive cards #1–${f.scanned}</p>
     ${f.utxos.length ? `
     <p class="muted">Each deposit adds about ${V.INPUT_VBYTES} vB to the sweep: at ${S.feeRate} sat/vB that is ${btcAmt(Math.ceil(V.INPUT_VBYTES * S.feeRate))} BTC each. Untick a deposit to leave it in the vault for later; deposits worth less than that are left out already.</p>
-    <table>${f.utxos.map((u, i) => `<tr><td><input type="checkbox" class="pick" data-i="${i}" ${u.use ? 'checked' : ''} style="width:auto" aria-label="Sweep card #${u.index + 1}"></td><td>Card #${u.index + 1}</td><td class="mono">${btcAmt(u.amount)} BTC</td><td class="muted">${u.confirmed ? 'confirmed' : 'unconfirmed'}${Number(u.amount) <= V.INPUT_VBYTES * S.feeRate ? ' · costs more than it is worth' : ''}</td></tr>`).join('')}</table>
+    <p class="muted">KB: how much each deposit adds to the sweep code (it carries the deposit's whole earlier transaction). Exchange payouts can be big; a sweep code over about 20 KB is easier to move as a file than by QR.</p>
+    <table>${f.utxos.map((u, i) => `<tr><td><input type="checkbox" class="pick" data-i="${i}" ${u.use ? 'checked' : ''} style="width:auto" aria-label="Sweep card #${u.index + 1}"></td><td>Card #${u.index + 1}</td><td class="mono">${btcAmt(u.amount)} BTC</td><td class="muted">${(f.txs[u.txid].length / 2048).toFixed(1)} KB</td><td class="muted">${u.confirmed ? 'confirmed' : 'unconfirmed: left out until it confirms'}${Number(u.amount) <= V.INPUT_VBYTES * S.feeRate ? ' · costs more than it is worth' : ''}</td></tr>`).join('')}</table>
     <p id="picked"><b>${picked().length} of ${f.utxos.length}</b> deposits, ${btcAmt(picked().reduce((t, u) => t + u.amount, 0n))} BTC. ${picked().length < f.utxos.length ? 'The rest stay in the vault: it is <b>not</b> empty afterwards, so keep all key cards.' : ''}</p>
     <fieldset class="panel"><legend>Where to</legend>
       <label style="font-weight:400"><input type="radio" name="where" value="out" ${S.where !== 'combine' ? 'checked' : ''} style="width:auto"> Sweep out to my own wallet</label>
@@ -90,9 +96,11 @@ function prepare() {
 }
 
 const picked = () => (S.found ? S.found.utxos.filter((u) => u.use) : []);
-// By default sweep every deposit worth more than what it adds to the fee, at most the largest MAX_SWEEP_INPUTS.
+// By default sweep every confirmed deposit worth more than what it adds to the fee, at most the largest MAX_SWEEP_INPUTS.
+// Unconfirmed ones are left out: anyone can pay a receive card from a transaction they can still replace, which
+// would hold the sweep up.
 function defaultPicks(f, rate) {
-  const worth = f.utxos.filter((u) => Number(u.amount) > V.INPUT_VBYTES * rate).sort((a, b) => (b.amount > a.amount ? 1 : -1));
+  const worth = f.utxos.filter((u) => u.confirmed && Number(u.amount) > V.INPUT_VBYTES * rate).sort((a, b) => (b.amount > a.amount ? 1 : -1));
   const keep = new Set(worth.slice(0, V.MAX_SWEEP_INPUTS));
   for (const u of f.utxos) u.use = keep.has(u);
 }
@@ -114,10 +122,13 @@ function bump() {
   const b = S.bumped;
   return `<div class="panel">
     <h2>Raise the fee of a stuck sweep</h2>
-    <p class="muted">Paste the sweep code the stuck sweep was signed from. The new code spends the same deposits to the same address with a higher fee; once signed and broadcast, it replaces the stuck one.</p>
-    <label for="oldcode">Earlier sweep code</label>
-    <textarea id="oldcode" class="mono" style="min-height:100px">${esc(S.oldCode || S.code)}</textarea>
+    <p class="muted">Paste the sweep code the stuck sweep was signed from, <b>or the signed transaction itself</b> (what you broadcast). The new code spends the same deposits to the same address with a higher fee; once signed and broadcast, it replaces the stuck one.</p>
+    <label for="oldcode">Earlier sweep code, or the signed transaction</label>
+    <textarea id="oldcode" class="mono" style="min-height:100px">${esc(S.oldCode || S.code || S.sentHex || '')}</textarea>
         ${scanButton('oldcode')}
+    <label for="bumpmap">Wallet map <span class="muted">(needed only for a signed transaction)</span></label>
+    <textarea id="bumpmap" class="mono" placeholder="wsh(sortedmulti(2,…))#…">${esc(S.map || '')}</textarea>
+        ${scanButton('bumpmap')}
     <label for="bumpfee">New fee rate (sat/vB)</label>
     <input id="bumpfee" type="number" min="1" step="0.1" value="${S.bumpRate ?? ''}">
     <div class="row"><button data-act="bump">Make new sweep code</button></div>
@@ -204,7 +215,7 @@ async function findDeposits() {
     // Past the printed batches, stop only after 2 unused batches in a row: a skipped batch must not hide later deposits.
     emptyRun = stats.some((s) => s.used) ? 0 : emptyRun + 1;
     if (from >= S.batch * GAP && emptyRun >= 2) break;
-    if (from > 2000) break;
+    if (from >= V.SCAN_LIMIT) break;
   }
   utxos.sort((x, y) => x.index - y.index);
   // The offline signer needs each deposit's whole earlier transaction, to read the true amounts itself.
@@ -271,6 +282,8 @@ const ACT = {
     S.feeRate = rate;
     const use = picked();
     if (!use.length) { S.err = 'Tick at least one deposit.'; return render(); }
+    const top = Math.max(...use.map((u) => u.index));
+    if (S.where === 'combine' && f.nextFree > top + V.COMBINE_AHEAD) { S.err = `Combining goes to receive card #${f.nextFree + 1}, too far beyond the ticked deposits (the last is on card #${top + 1}). Tick the deposits on the higher cards too.`; return render(); }
     try {
       const built = V.buildSweep(S.map, S.net, use, dest, { feeRate: rate, lockTime: f.lockTime });
       const txs = Object.fromEntries(use.map((u) => [u.txid, f.txs[u.txid]]));
@@ -278,13 +291,37 @@ const ACT = {
     } catch (e) { S.err = /address|Address|bech32|checksum|prefix/i.test(e.message) ? 'That address is not valid for ' + NET_LABEL[S.net] + '.' : e.message; }
     render();
   },
-  bump: () => {
+  bump: async () => {
     S.oldCode = val('oldcode').trim();
     const rate = Number(val('bumpfee'));
     S.bumped = null;
     if (!(rate >= 1)) { S.err = 'Fee rate must be at least 1 sat/vB.'; return render(); }
     S.bumpRate = rate;
-    try { S.bumped = V.bumpSweepCode(S.oldCode, rate); } catch (e) { S.err = e.message; }
+    try {
+      let code = S.oldCode;
+      if (!/^3KSWEEP/i.test(code)) {
+        // A signed transaction: fetch its deposits' earlier transactions and rebuild the sweep code from it.
+        const hex = code.replace(/\s+/g, '').toLowerCase();
+        if (!/^(?:[0-9a-f]{2})+$/.test(hex)) throw new Error('Paste a 3keys sweep code or a signed transaction.');
+        const map = val('bumpmap').trim();
+        if (!map) throw new Error('A signed transaction also needs the wallet map: scan a wallet map card.');
+        const coin = /\/48h\/(\d)h\//.exec(map)?.[1];
+        if ((coin === '0') !== (S.net === 'mainnet')) throw new Error('This wallet map is for another network: choose it under Advanced.');
+        readServer();
+        S.busy = 'Fetching the deposits\' earlier transactions…';
+        render();
+        const ids = [...new Set(V.inputTxids(hex))];
+        const prev = {};
+        for (const id of ids) {
+          const t = (await getText(`/tx/${id}/hex`)).trim().toLowerCase();
+          if (!/^(?:[0-9a-f]{2})+$/.test(t) || V.rawTxid(t) !== id) throw new Error('the server sent a transaction that does not match its id');
+          prev[id] = t;
+        }
+        code = V.sweepCodeFromSigned(hex, map, S.net, prev);
+      }
+      S.bumped = V.bumpSweepCode(code, rate);
+    } catch (e) { S.err = e.message; }
+    S.busy = '';
     render();
   },
   copy: async (el) => {
@@ -309,6 +346,7 @@ const ACT = {
       if (!r.ok) throw new Error(text);
       if (text.trim() !== V.rawTxid(hex)) throw new Error('the server answered with an id that is not this transaction\'s. Check your own wallet before trusting it.');
       S.txid = text.trim();
+      S.sentHex = hex; // Raise fee can start from it
     } catch (e) { S.err = 'Broadcast failed: ' + e.message; }
     S.busy = '';
     render();
