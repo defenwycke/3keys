@@ -148,3 +148,4 @@ button.big small { display: block; font-weight: 400; font-size: 14px; opacity: 0
 .card svg.plogo { display: inline-block; width: 0.26in; height: 0.08in; }
 .kcard .bigkey { font-size: 30pt; white-space: nowrap; }
 .card .head { gap: 0.08in; } .rcard .n { font-size: 13pt; }
+.qrpass { max-width: 340px; } .qrpass svg { display: block; width: 100%; height: auto; }

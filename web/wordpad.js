@@ -6,7 +6,7 @@
 import { wordlist } from '../src/vault.js';
 
 const ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
-const MAX = { words: 12, pass: 4 };
+const MAX = { words: 12, pass: 6 };
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 export function wordPad(wordsId, passId) {

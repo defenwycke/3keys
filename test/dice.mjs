@@ -64,5 +64,25 @@ for (const [name, r] of Object.entries(bad)) {
 }
 check('dice check waits for 30 rolls before judging', V.diceCheck('111111').ok === null);
 
+// ---- key checks from the adversarial review (08.12)
+{
+  const { HDKey } = await import('@scure/bip32');
+  const ks = [1, 2, 3].map(() => V.keyFromMnemonic(V.newMnemonic(), '', 'regtest'));
+  const a = ks[1].account;
+  const clone = new HDKey({ versions: V.NETWORKS.regtest.versions, depth: a.depth, index: a.index, parentFingerprint: (a.parentFingerprint ^ 1) >>> 0, chainCode: a.chainCode, publicKey: a.publicKey });
+  const twin = { ...ks[1], xpub: clone.publicExtendedKey, account: clone, origin: ks[0].origin };
+  let e1 = '';
+  try { V.walletMap([twin, ks[1], ks[2]]); } catch (e) { e1 = e.message; }
+  check('the same key twice in another encoding is refused', /twice/.test(e1), e1);
+  const good = V.walletMap(ks);
+  const priv = ks[0].master.derive("m/48'/1'/0'/2'").privateExtendedKey;
+  const withPriv = V.descsumCreate(good.slice(0, good.indexOf('#')).replace(ks[0].xpub, priv));
+  let e2 = '';
+  try { V.parseWalletMap(withPriv, 'regtest'); } catch (e) { e2 = e.message; }
+  check('a wallet map holding a private key is refused', /PRIVATE/.test(e2), e2);
+  const pp = V.newPassphrase();
+  check('generated passphrases are 6 words', pp.split('-').length === 6 && pp.split('-').every((w) => V.wordlist.includes(w)), pp);
+}
+
 console.log(failures ? `\n${failures} FAILED` : '\nALL PASSED');
 process.exit(failures ? 1 : 0);

@@ -4,6 +4,7 @@ import encodeQR from 'qr';
 import { scanButton } from './scan.js';
 import { wordPad, refreshPads } from './wordpad.js';
 import { logo } from './logo.js';
+import { qrBlock } from './qrpass.js';
 
 const NET_LABEL = { mainnet: 'Bitcoin', testnet: 'Testnet / Signet (practice)', regtest: 'Regtest (developers)' };
 const MIN_ROLLS = 50; // 50 rolls of a d6 ~ 129 bits
@@ -358,7 +359,7 @@ const VIEWS = {
       <h2>Signed by keys ${w.signedBy.join(' and ')}</h2>
       <p>Take this to the online helper: <b>Broadcast</b>. It holds no secrets, and it can only send to the address above.</p>
       <p class="muted">If it does not confirm because fees rose, the helper's <b>Raise fee</b> makes a new sweep code from the same one. Sign that here with any 2 cards: it replaces this one.</p>
-      ${w.hex.length <= 1800 ? `<div style="max-width:340px">${qr(w.hex.toUpperCase(), 'low')}</div>` : ''}
+      ${qrBlock(w.hex)}
       <textarea id="hex" class="mono" readonly style="min-height:120px">${esc(w.hex)}</textarea>
       <div class="row"><button data-act="copyHex">Copy</button><button class="ghost" data-act="saveHex">Save as file</button><button class="ghost" data-act="home">Done</button></div>
     </div>`;
@@ -423,7 +424,7 @@ const CREATE = {
     <p>Required with this card's words. <b>Never write it on the key card.</b> Memorise it, and write it in your passphrase letter, which is kept away from all key cards.</p>
     <div class="pass mono">${esc(S.c.pass)}</div>
     <div class="row"><button data-act="newPass" class="ghost">Another one</button><button data-act="ownPass" class="ghost">Use my own</button></div>
-    ${S.c.own ? `<label for="ownpass">Your passphrase (at least 4 words or 20 characters)</label><input id="ownpass" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">` : ''}
+    ${S.c.own ? `<label for="ownpass">Your passphrase (at least 6 words or 30 characters)</label><input id="ownpass" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">` : ''}
     <div class="row"><button data-act="keepPass">I have it memorised and written in the letter</button></div>`,
 
 };
@@ -436,12 +437,13 @@ function newKeyState(k, keys, diceOnly = false, single = false, quick = false) {
 function finishKey() {
   const c = S.c;
   const key = V.keyFromMnemonic(c.words, c.pass, S.net);
-  if (c.keys.some((p) => p.xpub === key.xpub)) {
+  const identity = V.keyIdentity(key.account);
+  if (c.keys.some((p) => p.identity === identity)) {
     S.err = 'This key is the same as an earlier one. Start this key again.';
     S.c = newKeyState(c.k, c.keys, c.diceOnly, c.single, c.quick);
     return go('create');
   }
-  c.keys.push({ fingerprint: key.fingerprint, origin: key.origin, xpub: key.xpub }); // public parts only
+  c.keys.push({ fingerprint: key.fingerprint, origin: key.origin, xpub: key.xpub, identity }); // public parts only
   c.words = null;
   c.rolls = null;
   c.pass = null;
@@ -638,7 +640,7 @@ const ACT = {
     const s = V.parseSetupCode(text);
     S.net = s.network; // the code says which network the vault is on
     S.map = null;
-    S.c = newKeyState(s.keys.length, s.keys.map((k) => ({ fingerprint: k.fingerprint, origin: k.origin, xpub: k.xpub })), false, true);
+    S.c = newKeyState(s.keys.length, s.keys.map((k) => ({ fingerprint: k.fingerprint, origin: k.origin, xpub: k.xpub, identity: k.identity })), false, true);
     go('create');
   },
   copyKey: async (el) => {
@@ -661,7 +663,7 @@ const ACT = {
       let k;
       try { k = V.parseKeyCode(S.cmb[n], S.net); } catch (e) { throw new Error(`Key ${n}: ${e.message}`); }
       if (k.n !== null && k.n !== n) throw new Error(`The code in the Key ${n} box was made as Key ${k.n}. Put each code in its own box.`);
-      if (keys.some((p) => p.xpub === k.xpub)) throw new Error(`Key ${n} is the same key as an earlier one. Each device must make its own key.`);
+      if (keys.some((p) => p.identity === k.identity)) throw new Error(`Key ${n} is the same key as an earlier one. Each device must make its own key.`);
       keys.push(k);
     }
     S.map = V.walletMap(keys);

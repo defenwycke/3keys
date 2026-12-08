@@ -29,6 +29,16 @@ function y4m(text, W = 640, H = 480, frames = 10) {
   return Buffer.concat(parts);
 }
 
+// A Y4M video that plays several QR codes in turn (an animated code), each held for a few frames.
+function y4mMulti(texts, hold = 4) {
+  const one = texts.map((t) => y4m(t, 640, 480, 1));
+  const head = one[0].subarray(0, one[0].indexOf(0x0a) + 1);
+  const frames = one.map((b) => b.subarray(head.length));
+  const out = [head];
+  for (let loop = 0; loop < 3; loop++) for (const f of frames) for (let h = 0; h < hold; h++) out.push(f);
+  return Buffer.concat(out);
+}
+
 const keys = [1, 2].map(() => V.keyFromMnemonic(V.newMnemonic(), 'p', 'regtest'));
 const setup = V.setupCode(keys, 'regtest');
 const video = join(dir, 'qr.y4m');
@@ -83,6 +93,21 @@ try {
   await online.setInputFiles('.scanner input[type=file]', gif2);
   await online.waitForFunction(() => document.getElementById('dest').value.length > 0, null, { timeout: 15000 });
   check('address QR "bitcoin:BCRT1…?amount" becomes the plain lower-case address', (await online.inputValue('#dest')) === addr);
+  // Animated code: a long text split into parts; the live scanner collects every part, then fills the field.
+  const { qrParts } = await import('../web/qrpass.js');
+  const long = 'x'.repeat(10) + Array.from({ length: 2000 }, (_, i) => (i * 7919 % 36).toString(36)).join('');
+  const parts = qrParts(long);
+  const video2 = join(dir, 'anim.y4m');
+  writeFileSync(video2, y4mMulti(parts));
+  const b2 = await chromium.launch({ executablePath: exe, args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${video2}`] });
+  try {
+    const p3 = await b2.newPage();
+    await p3.goto('file://' + resolve('dist/3keys.html'));
+    await p3.click('[data-act=startSweep]');
+    await p3.click('[data-scan=code]');
+    await p3.waitForFunction(() => document.getElementById('code').value.length > 0, null, { timeout: 30000 });
+    check(`animated QR: all ${parts.length} parts collected into the field`, (await p3.inputValue('#code')) === long);
+  } finally { await b2.close(); }
 } catch (e) {
   console.error(e);
   failures++;

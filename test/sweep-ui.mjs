@@ -62,6 +62,9 @@ try {
     if (parts[0] === 'blocks' && parts[1] === 'tip') {
       return route.fulfill({ status: 200, contentType: 'text/plain', body: String(await rpc('getblockcount')), headers: { 'access-control-allow-origin': '*' } });
     }
+    if (parts[0] === 'tx' && parts[2] === 'hex') {
+      return route.fulfill({ status: 200, contentType: 'text/plain', body: (await rpc('gettransaction', [parts[1]], 'miner')).hex, headers: { 'access-control-allow-origin': '*' } });
+    }
     if (parts[0] === 'tx' && route.request().method() === 'POST') {
       try { return route.fulfill({ status: 200, body: await rpc('sendrawtransaction', [route.request().postData()]), headers: { 'access-control-allow-origin': '*' } }); }
       catch (e) { return route.fulfill({ status: 400, body: e.message, headers: { 'access-control-allow-origin': '*' } }); }
@@ -91,7 +94,9 @@ try {
   await online.click('[data-act=make]');
   const code = await online.inputValue('#code');
   const height = await rpc('getblockcount');
-  check('helper writes a sweep code', code.startsWith('3KSWEEP1;net=regtest'), `${code.length} chars`);
+  check('helper writes a sweep code carrying the earlier transactions', code.startsWith('3KSWEEP2;net=regtest') && /;tx=[0-9a-f]+/.test(code), `${code.length} chars`);
+  const frames = await online.$$eval('.qrpass.anim .frame', (f) => f.length);
+  check('a sweep code too big for one QR is shown as an animated QR', code.length <= 1100 ? frames === 0 : frames === Math.ceil(code.length / 700), `${frames} frames`);
   check('sweep code locks to the current height (anti-fee-sniping)', code.includes(`;lock=${height};`), `lock=${height}`);
 
   // ---- offline page: rebuild, review, sign with two cards

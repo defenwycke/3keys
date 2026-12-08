@@ -77,13 +77,20 @@ export function keyFromMnemonic(mnemonic, passphrase, network = 'mainnet') {
 export function walletMap(keys) {
   if (keys.length !== 3) throw new Error('need exactly 3 keys');
   const parts = keys.map((k) => `[${k.origin}]${k.xpub}/0/*`).join(',');
-  return descsumCreate(`wsh(sortedmulti(2,${parts}))`);
+  const map = descsumCreate(`wsh(sortedmulti(2,${parts}))`);
+  try {
+    parseWalletMap(map, /\/48h\/0h\//.test(keys[0].origin) ? 'mainnet' : 'testnet'); // refuses the same key twice, private keys, mixed networks
+  } catch (e) { throw new Error(/twice/.test(e.message) ? 'the same key appears twice' : e.message); }
+  return map;
 }
 
 // Printed on every item so the kit visibly belongs together.
 export function walletFingerprint(map) {
   return bytesToHex(sha256(utf8ToBytes(map))).slice(0, 8).toUpperCase();
 }
+
+// Two encodings of one key (e.g. a different parent fingerprint) are still the same key: compare the key itself.
+export const keyIdentity = (hd) => bytesToHex(hd.publicKey) + bytesToHex(hd.chainCode);
 
 const MAP_RE = /^wsh\(sortedmulti\(2,(.+)\)\)#([a-z0-9]{8})$/;
 const KEY_RE = /^\[([0-9a-f]{8})\/48h\/(\d)h\/0h\/2h\]([1-9A-HJ-NP-Za-km-z]+)\/0\/\*$/;
@@ -97,9 +104,13 @@ export function parseWalletMap(map, network = 'mainnet') {
     const k = KEY_RE.exec(s);
     if (!k) throw new Error('unexpected key in wallet map');
     if (Number(k[2]) !== net.coin) throw new Error('wallet map is for another network');
-    return { fingerprint: parseInt(k[1], 16), account: HDKey.fromExtendedKey(k[3], net.versions) };
+    const account = HDKey.fromExtendedKey(k[3], net.versions);
+    if (account.privateKey) throw new Error('the wallet map holds a PRIVATE key: never share it');
+    if (account.depth !== 4) throw new Error('unexpected key depth in wallet map');
+    return { fingerprint: parseInt(k[1], 16), account };
   });
   if (cosigners.length !== 3) throw new Error('wallet map must hold 3 keys');
+  if (new Set(cosigners.map((c) => keyIdentity(c.account))).size !== 3) throw new Error('wallet map holds the same key twice');
   return { cosigners, network };
 }
 
@@ -141,13 +152,17 @@ export const MAX_LOCK_HEIGHT = 499999999;
 // utxos: [{ txid, vout, amount (sats, bigint|number), index (address index) }]
 export function buildSweep(map, network, utxos, destination, { feeRate, fee: fixedFee, lockTime = 0 } = {}) {
   if (!utxos.length) throw new Error('nothing to sweep');
+  if (utxos.length > MAX_SWEEP_INPUTS) throw new Error(`too many deposits for one sweep (at most ${MAX_SWEEP_INPUTS})`);
   if (!Number.isInteger(lockTime) || lockTime < 0 || lockTime > MAX_LOCK_HEIGHT) throw new Error('lock must be a block height');
   const parsed = parseWalletMap(map, network);
   const net = NETWORKS[network];
   const tx = new btc.Transaction({ lockTime });
   let total = 0n;
   for (const u of utxos) {
+    if (!Number.isInteger(u.index) || u.index < 0 || u.index >= 2 ** 31) throw new Error('bad receive card number');
     const p = payment(parsed, u.index);
+    // A deposit read from its own transaction (sweep code v2) must really pay this vault's card #index.
+    if (u.script && bytesToHex(u.script) !== bytesToHex(p.script)) throw new Error(`a deposit does not belong to receive card #${u.index + 1} of this vault`);
     const amount = BigInt(u.amount);
     total += amount;
     tx.addInput({
@@ -163,20 +178,35 @@ export function buildSweep(map, network, utxos, destination, { feeRate, fee: fix
   const fee = fixedFee !== undefined
     ? BigInt(fixedFee)
     : BigInt(Math.ceil(sweepVsize(utxos.length, destScript.length === 34) * feeRate));
+  if (fee < BigInt(sweepVsize(utxos.length, destScript.length === 34))) throw new Error('fee below 1 sat/vB: nodes would not relay this sweep');
   if (total - fee < 546n) throw new Error('balance too small to sweep at this fee rate');
   tx.addOutputAddress(destination, total - fee, net.btc);
   return { psbt: tx.toPSBT(), total, fee, amount: total - fee, lockTime };
 }
 
-// ---------- sweep code: the short text the online page hands to the offline signer ----------
-// 3KSWEEP1;net=<network>;wallet=<fingerprint>;to=<address>;fee=<sats>;lock=<height>;in=<txid>:<vout>:<sats>:<index>,...
-// The signer rebuilds the full transaction from ITS OWN wallet map, so the code carries no scripts or keys.
-// A lie about an amount or index makes the signature invalid (segwit signs both), it cannot redirect money.
+// ---------- sweep code: what the online helper hands to the offline signer ----------
+// 3KSWEEP2;net=<network>;wallet=<fp>;to=<address>;fee=<sats>;lock=<height>;in=<t>:<vout>:<index>,...;tx=<rawhex>,...
+// Each input names the earlier transaction it comes from (t = position in tx=), carried IN FULL.
+// The signer hashes each one to get its txid and reads the amount and script from it, so the helper cannot
+// lie about amounts. (Segwit v0 signs only each input's own amount: a helper that lied about amounts in two
+// signing sessions could splice the signatures into one sweep that pays the difference as fee.)
+// The signer then rebuilds the whole transaction from ITS OWN wallet map: no scripts or keys come from the helper.
 // A lie about the lock height can only delay the sweep; 2 cards can sign a new one at any time.
 
-export function encodeSweepCode({ network, wallet, destination, fee, lockTime = 0, utxos }) {
-  const ins = utxos.map((u) => `${u.txid}:${u.vout}:${BigInt(u.amount)}:${u.index}`).join(',');
-  return `3KSWEEP1;net=${network};wallet=${wallet};to=${destination};fee=${BigInt(fee)};lock=${lockTime};in=${ins}`;
+export const MAX_SWEEP_INPUTS = 500; // ~53,000 vB: well inside the 100,000 vB standard limit
+const HEX_RE = /^(?:[0-9a-f]{2})+$/;
+
+// utxos: [{ txid, vout, index }]; txs: { [txid]: rawHex } for every txid used.
+export function encodeSweepCode({ network, wallet, destination, fee, lockTime = 0, utxos, txs }) {
+  const ids = [...new Set(utxos.map((u) => u.txid))];
+  for (const id of ids) if (!txs[id] || !HEX_RE.test(txs[id])) throw new Error('missing earlier transaction ' + id);
+  const ins = utxos.map((u) => `${ids.indexOf(u.txid)}:${u.vout}:${u.index}`).join(',');
+  return `3KSWEEP2;net=${network};wallet=${wallet};to=${destination};fee=${BigInt(fee)};lock=${lockTime};in=${ins};tx=${ids.map((id) => txs[id]).join(',')}`;
+}
+
+// txid of a raw transaction (hex): what the deposit's txid must be.
+export function rawTxid(hex) {
+  return btc.Transaction.fromRaw(hexToBytes(hex), { allowUnknownOutputs: true, allowUnknownInputs: true, disableScriptCheck: true, allowLegacyWitnessUtxo: true }).id;
 }
 
 // Raise the fee of a sweep that is stuck: same coins, same destination, same lock, higher fee.
@@ -197,22 +227,42 @@ export function bumpSweepCode(text, feeRate) {
 export function decodeSweepCode(text) {
   const t = text.trim().replace(/\s+/g, '');
   const parts = t.split(';');
-  if (parts[0] !== '3KSWEEP1') throw new Error('not a 3keys sweep code');
-  const f = Object.fromEntries(parts.slice(1).map((p) => [p.slice(0, p.indexOf('=')), p.slice(p.indexOf('=') + 1)]));
+  if (parts[0] === '3KSWEEP1') throw new Error('this sweep code is from an older online helper: make a new one with the current helper');
+  if (parts[0] !== '3KSWEEP2') throw new Error('not a 3keys sweep code');
+  const f = {};
+  for (const p of parts.slice(1)) {
+    const k = p.slice(0, p.indexOf('='));
+    if (k in f) throw new Error('sweep code: repeated field ' + k);
+    f[k] = p.slice(p.indexOf('=') + 1);
+  }
   if (!NETWORKS[f.net]) throw new Error('sweep code: unknown network');
   if (!/^[0-9A-F]{8}$/.test(f.wallet || '')) throw new Error('sweep code: bad wallet fingerprint');
-  if (!/^\d+$/.test(f.fee || '')) throw new Error('sweep code: bad fee');
+  if (!/^\d{1,16}$/.test(f.fee || '')) throw new Error('sweep code: bad fee');
   const lockTime = f.lock === undefined ? 0 : /^\d{1,9}$/.test(f.lock) ? Number(f.lock) : -1;
   if (lockTime < 0 || lockTime > MAX_LOCK_HEIGHT) throw new Error('sweep code: bad lock height');
+  const raws = (f.tx || '').split(',').filter(Boolean);
+  const txs = {};
+  const parsed = raws.map((hex) => {
+    if (!HEX_RE.test(hex)) throw new Error('sweep code: bad earlier transaction');
+    let tx;
+    try { tx = btc.Transaction.fromRaw(hexToBytes(hex), { allowUnknownOutputs: true, allowUnknownInputs: true, disableScriptCheck: true, allowLegacyWitnessUtxo: true }); } catch { throw new Error('sweep code: damaged earlier transaction'); }
+    txs[tx.id] = hex;
+    return tx;
+  });
   const utxos = (f.in || '').split(',').filter(Boolean).map((s) => {
-    const m = /^([0-9a-f]{64}):(\d+):(\d+):(\d+)$/.exec(s);
+    const m = /^(\d{1,4}):(\d{1,6}):(\d{1,10})$/.exec(s);
     if (!m) throw new Error('sweep code: bad input');
-    return { txid: m[1], vout: Number(m[2]), amount: BigInt(m[3]), index: Number(m[4]) };
+    const tx = parsed[Number(m[1])];
+    const vout = Number(m[2]);
+    if (!tx || vout >= tx.outputsLength) throw new Error('sweep code: input points at nothing');
+    const out = tx.getOutput(vout);
+    return { txid: tx.id, vout, index: Number(m[3]), amount: out.amount, script: out.script };
   });
   if (!utxos.length) throw new Error('sweep code: nothing to sweep');
+  if (utxos.length > MAX_SWEEP_INPUTS) throw new Error(`sweep code: more than ${MAX_SWEEP_INPUTS} deposits`);
   if (new Set(utxos.map((u) => u.txid + ':' + u.vout)).size !== utxos.length) throw new Error('sweep code: repeated input');
   btc.Address(NETWORKS[f.net].btc).decode(f.to); // throws on a bad or wrong-network address
-  return { network: f.net, wallet: f.wallet, destination: f.to, fee: BigInt(f.fee), lockTime, utxos };
+  return { network: f.net, wallet: f.wallet, destination: f.to, fee: BigInt(f.fee), lockTime, utxos, txs };
 }
 
 // What the offline signer shows before signing: one destination, amount, fee.
@@ -304,7 +354,6 @@ export function descsumCreate(s) {
   return `${s}#${out}`;
 }
 
-// A memorable passphrase: 4 random words from the BIP39 list (44 bits).
 // Dice sanity check. One set of rolls can never be PROVEN random; this only catches rolls that are clearly not
 // fair dice: a face that never appears, a lopsided spread, a long run of one face, or a typed pattern.
 // Thresholds keep false alarms on real dice rare (about 1 in 100 or less for 50+ rolls).
@@ -329,9 +378,13 @@ export function diceCheck(rolls) {
   return { n, counts, ok: problems.length === 0, problems };
 }
 
-export function newPassphrase(machine = randomBytes(8)) {
+// A passphrase: 6 random words from the BIP39 list (66 bits), lower case, joined by '-'.
+// 6 words because a thief who robs 2 hiding places holds 2 cards plus the wallet map, and can test passphrase
+// guesses offline; 44 bits (4 words) would be within reach of rented GPUs, 66 bits is not.
+export const PASSPHRASE_WORDS = 6;
+export function newPassphrase(machine = randomBytes(2 * PASSPHRASE_WORDS)) {
   const out = [];
-  for (let i = 0; i < 4; i++) out.push(wordlist[((machine[2 * i] << 8) | machine[2 * i + 1]) & 2047]);
+  for (let i = 0; i < PASSPHRASE_WORDS; i++) out.push(wordlist[((machine[2 * i] << 8) | machine[2 * i + 1]) & 2047]);
   return out.join('-');
 }
 
@@ -366,7 +419,7 @@ export function parseKeyCode(text, network) {
   try { hd = HDKey.fromExtendedKey(m[3], net.versions); } catch { throw new Error('the public key in this code is damaged or for another network'); }
   if (hd.privateKey) throw new Error('that is a PRIVATE key: never share it');
   if (hd.depth !== 4) throw new Error('unexpected key depth');
-  return { n, fingerprint: parseInt(m[1], 16), origin: body.slice(1, body.indexOf(']')), xpub: m[3] };
+  return { n, fingerprint: parseInt(m[1], 16), origin: body.slice(1, body.indexOf(']')), xpub: m[3], account: hd, identity: keyIdentity(hd) };
 }
 
 // Setup code: the vault in progress, passed from one device to the next. Public parts only.
@@ -383,7 +436,7 @@ export function parseSetupCode(text) {
   if (!NETWORKS[m[1]]) throw new Error('setup code: unknown network');
   const keys = m[2].split(',').map((s) => parseKeyCode(s, m[1]));
   if (keys.length < 1 || keys.length > 2) throw new Error('setup code: must hold 1 or 2 keys');
-  if (keys.length === 2 && keys[0].xpub === keys[1].xpub) throw new Error('setup code: the same key twice');
+  if (keys.length === 2 && keys[0].identity === keys[1].identity) throw new Error('setup code: the same key twice');
   return { network: m[1], keys };
 }
 

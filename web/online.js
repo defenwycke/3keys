@@ -2,7 +2,7 @@
 // It does two things: find the vault's deposits and write a sweep code; broadcast a signed sweep.
 import * as V from '../src/vault.js';
 import { logo } from './logo.js';
-import encodeQR from 'qr';
+import { qrBlock } from './qrpass.js';
 import { scanButton } from './scan.js';
 
 const SERVERS = {
@@ -49,7 +49,7 @@ function prepare() {
     return `<div class="panel">
       <h2>Sweep code ready</h2>
       <p>Take it to the offline page: <b>Sweep</b>. It holds no secrets.</p>
-      ${S.code.length <= 1100 ? `<div style="max-width:320px">${encodeQR(S.code, 'svg', { ecc: 'low' })}</div>` : ''}
+      ${qrBlock(S.code)}
       <textarea id="code" class="mono" readonly style="min-height:120px">${esc(S.code)}</textarea>
       <div class="row"><button data-act="copy" data-src="code">Copy</button><button class="ghost" data-act="download" data-src="code" data-name="sweep-code.txt">Save as file</button>
       <button class="ghost" data-act="restart">Start again</button></div>
@@ -86,6 +86,8 @@ function broadcast() {
     <label for="hex">Signed sweep (from the offline page)</label>
     <textarea id="hex" class="mono" style="min-height:120px"></textarea>
         ${scanButton('hex')}
+    <label for="hexfile" style="font-weight:400">or open the signed sweep file</label>
+    <input id="hexfile" type="file" accept=".txt,text/plain">
     <div class="row"><button data-act="send">Broadcast</button></div>
     ${S.txid ? `<p class="ok">Sent. Transaction id:</p><p class="mono addr">${esc(S.txid)}</p><p>Once it confirms, run <b>Find deposits</b> again: it must show nothing left. Then the vault is retired: write "Swept on" on your map sheet. If it stays unconfirmed because fees rose, use <b>Raise fee</b>.</p>` : ''}
   </div>`;
@@ -106,7 +108,7 @@ function bump() {
   ${b ? `<div class="panel">
     <h2>New sweep code</h2>
     <p>Fee ${btcAmt(b.oldFee)} → <b>${btcAmt(b.fee)} BTC</b> (${(Number(b.fee) / b.vsize).toFixed(1)} sat/vB). Sign it on the offline page with any 2 cards, then broadcast it.</p>
-    ${b.code.length <= 1100 ? `<div style="max-width:320px">${encodeQR(b.code, 'svg', { ecc: 'low' })}</div>` : ''}
+    ${qrBlock(b.code)}
     <textarea id="bumpcode" class="mono" readonly style="min-height:120px">${esc(b.code)}</textarea>
     <div class="row"><button data-act="copy" data-src="bumpcode">Copy</button><button class="ghost" data-act="download" data-src="bumpcode" data-name="sweep-code-raised-fee.txt">Save as file</button></div>
   </div>` : ''}`;
@@ -129,14 +131,16 @@ async function slot(fn) {
   inflight++;
   try { return await fn(); } finally { inflight--; queue.shift()?.(); }
 }
-async function getJSON(path) {
+const getJSON = (path) => getFrom(path, (r) => r.json());
+const getText = (path) => getFrom(path, (r) => r.text());
+async function getFrom(path, read) {
   for (let attempt = 0; ; attempt++) {
     try {
       return await slot(async () => {
         const r = await fetch(S.server + path);
         if (r.status === 429 || r.status >= 500) throw Object.assign(new Error(`server answered ${r.status} for ${path}`), { retry: true });
         if (!r.ok) throw new Error(`server answered ${r.status} for ${path}`);
-        return r.json();
+        return read(r);
       });
     } catch (e) {
       if (!(e.retry || e instanceof TypeError) || attempt >= 6) throw e;
@@ -166,6 +170,8 @@ async function findDeposits() {
       return { a, used, list };
     }));
     for (const s of stats) for (const u of s.list) {
+      // The server is not trusted: only well-formed ids and numbers get any further.
+      if (!/^[0-9a-f]{64}$/.test(u.txid) || !Number.isInteger(u.vout) || u.vout < 0 || !Number.isSafeInteger(u.value) || u.value < 0) throw new Error('the server sent a malformed deposit');
       utxos.push({ txid: u.txid, vout: u.vout, amount: BigInt(u.value), index: s.a.index, confirmed: !!(u.status && u.status.confirmed) });
     }
     from += GAP;
@@ -173,6 +179,16 @@ async function findDeposits() {
     if (from > 2000) break;
   }
   utxos.sort((x, y) => x.index - y.index);
+  // The offline signer needs each deposit's whole earlier transaction, to read the true amounts itself.
+  const txs = {};
+  const ids = [...new Set(utxos.map((u) => u.txid))];
+  let got = 0;
+  await Promise.all(ids.map(async (id) => {
+    const hex = (await getText(`/tx/${id}/hex`)).trim().toLowerCase();
+    progress(`Fetching the deposits' transactions: ${++got} of ${ids.length}…`);
+    if (!/^(?:[0-9a-f]{2})+$/.test(hex) || V.rawTxid(hex) !== id) throw new Error('the server sent a transaction that does not match its id');
+    txs[id] = hex;
+  }));
   let feeRate = null;
   try {
     const est = await getJSON('/fee-estimates');
@@ -185,7 +201,7 @@ async function findDeposits() {
     const h = Number((await r.text()).trim());
     if (r.ok && Number.isInteger(h) && h > 0 && h <= V.MAX_LOCK_HEIGHT) lockTime = h;
   } catch { /* no lock: still valid, just without the anti-sniping hint */ }
-  return { utxos, total: utxos.reduce((t, u) => t + u.amount, 0n), wallet: V.walletFingerprint(map), scanned: from, feeRate, lockTime };
+  return { utxos, txs, total: utxos.reduce((t, u) => t + u.amount, 0n), wallet: V.walletFingerprint(map), scanned: from, feeRate, lockTime };
 }
 
 const ACT = {
@@ -214,7 +230,7 @@ const ACT = {
     S.feeRate = rate;
     try {
       const built = V.buildSweep(S.map, S.net, f.utxos, S.dest, { feeRate: rate, lockTime: f.lockTime });
-      S.code = V.encodeSweepCode({ network: S.net, wallet: f.wallet, destination: S.dest, fee: built.fee, lockTime: f.lockTime, utxos: f.utxos });
+      S.code = V.encodeSweepCode({ network: S.net, wallet: f.wallet, destination: S.dest, fee: built.fee, lockTime: f.lockTime, utxos: f.utxos, txs: f.txs });
     } catch (e) { S.err = /address|Address|bech32|checksum|prefix/i.test(e.message) ? 'That address is not valid for ' + NET_LABEL[S.net] + '.' : e.message; }
     render();
   },
@@ -238,7 +254,8 @@ const ACT = {
   },
   send: async () => {
     readServer();
-    const hex = val('hex').trim().toLowerCase();
+    const file = document.getElementById('hexfile')?.files[0];
+    const hex = (file ? await file.text() : val('hex')).trim().toLowerCase();
     if (!/^[0-9a-f]+$/.test(hex)) { S.err = 'That is not a signed transaction.'; return render(); }
     S.busy = 'Broadcasting…';
     render();

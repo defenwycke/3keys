@@ -93,9 +93,51 @@ try {
   check('Core finds all 3 deposits from the wallet map', utxos.length === 3 && utxos.every((u) => u.index !== undefined));
 
   const dest = await rpc('getnewaddress', [], 'receiver');
-  const code = V.encodeSweepCode({ network: NET, wallet: V.walletFingerprint(map), destination: dest,
-    fee: Math.ceil(V.sweepVsize(utxos.length, false) * 2), utxos });
+  // the full earlier transaction of each deposit goes into the sweep code
+  const txs = {};
+  for (const u of utxos) txs[u.txid] = (await rpc('gettransaction', [u.txid], 'miner')).hex;
+  const fp = V.walletFingerprint(map);
+  const code = V.encodeSweepCode({ network: NET, wallet: fp, destination: dest,
+    fee: Math.ceil(V.sweepVsize(utxos.length, false) * 2), utxos, txs });
   const req = V.decodeSweepCode(code);
+  check('sweep code: amounts are read from the earlier transactions, not from the helper',
+    req.utxos.every((u) => utxos.some((x) => x.txid === u.txid && x.vout === u.vout && BigInt(x.amount) === u.amount)));
+
+  // ---- the fee-burning attack (a lying helper): it can no longer state amounts at all. Changing an amount
+  // inside an earlier transaction changes that transaction's id, so the signed sweep spends a coin that does not exist.
+  {
+    const victim = utxos[0];
+    const raw = txs[victim.txid];
+    const amt = BigInt(victim.amount);
+    const le = (v) => { let h = ''; for (let i = 0n; i < 8n; i++) h += ((v >> (8n * i)) & 0xffn).toString(16).padStart(2, '0'); return h; };
+    const at = raw.indexOf(le(amt));
+    const forged = raw.slice(0, at) + le(amt / 100n) + raw.slice(at + 16);
+    const lie = V.encodeSweepCode({ network: NET, wallet: fp, destination: dest, fee: 1000, utxos, txs: { ...txs, [victim.txid]: forged } })
+      .replace(raw, forged);
+    let hex = null, why = '';
+    try {
+      const r = V.decodeSweepCode(lie);
+      const b = V.buildSweep(map, NET, r.utxos, r.destination, { fee: r.fee });
+      hex = V.finalizeSweep(V.signSweep(V.signSweep(b.psbt, keys[0], map, NET), keys[1], map, NET));
+    } catch (e) { why = e.message; }
+    let rejected = true, reason = why;
+    if (hex) { const [res] = await rpc('testmempoolaccept', [[hex]]); rejected = !res.allowed; reason = res['reject-reason']; }
+    check('fee-burning attack: a forged amount gives a sweep the network rejects', rejected, reason);
+    const wrongCard = V.encodeSweepCode({ network: NET, wallet: fp, destination: dest, fee: 1000,
+      utxos: utxos.map((u, i) => (i === 0 ? { ...u, index: u.index + 1 } : u)), txs });
+    let refused = '';
+    try { const r = V.decodeSweepCode(wrongCard); V.buildSweep(map, NET, r.utxos, r.destination, { fee: r.fee }); } catch (e) { refused = e.message; }
+    check('a deposit claimed for the wrong receive card is refused', /does not belong/.test(refused), refused);
+    let old = '';
+    try { V.decodeSweepCode(code.replace('3KSWEEP2', '3KSWEEP1')); } catch (e) { old = e.message; }
+    check('an old-format sweep code (amounts stated by the helper) is refused', /older online helper/.test(old));
+    let dup = '';
+    try { V.decodeSweepCode(code.replace(';fee=', `;to=${dest};fee=`)); } catch (e) { dup = e.message; }
+    check('a sweep code with a repeated field is refused', /repeated field/.test(dup));
+    let low = '';
+    try { const r = V.decodeSweepCode(code); V.buildSweep(map, NET, r.utxos, r.destination, { fee: 10 }); } catch (e) { low = e.message; }
+    check('a fee below 1 sat/vB is refused', /below 1 sat/.test(low));
+  }
   check('sweep code round-trips', req.utxos.length === 3 && req.destination === dest, `${code.length} chars`);
   const sweep = V.buildSweep(map, NET, req.utxos, req.destination, { fee: req.fee });
   const shown = V.describeSweep(sweep.psbt, NET);

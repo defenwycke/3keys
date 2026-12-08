@@ -1,6 +1,7 @@
 // QR scanning for both pages: live camera, or a photo (phones where a saved page cannot use the camera live).
 // Only ever used for public codes: wallet map, setup code, key code, sweep code, signed sweep, an address.
 import decodeQR from 'qr/decode.js';
+import { partCollector } from './qrpass.js';
 
 const MAX_SIDE = 1600;
 
@@ -60,7 +61,7 @@ function openScanner(target) {
     <label class="ghost photo">Take a photo instead<input type="file" accept="image/*" capture="environment" hidden></label></div>
   </div>`;
   document.body.appendChild(box);
-  const s = { box, stop: false, stream: null };
+  const s = { box, stop: false, stream: null, parts: partCollector() };
   open = s;
   const msg = box.querySelector('.scanmsg');
   box.querySelector('[data-scanclose]').onclick = close;
@@ -70,6 +71,7 @@ function openScanner(target) {
     try {
       const bmp = await createImageBitmap(f);
       const r = decodeCanvas(drawScaled(bmp, bmp.width, bmp.height));
+      if (r && /^3KP\d/.test(r)) { msg.textContent = 'That is one part of an animated code. Use the live camera, or open the code as a file.'; return; }
       if (r) return deliver(target, r);
       msg.textContent = 'No QR code found in that photo. Hold the phone closer and steady, then try again.';
     } catch { msg.textContent = 'Could not read that photo.'; }
@@ -88,7 +90,10 @@ function openScanner(target) {
       if (s.stop) return;
       if (video.videoWidth) {
         const r = decodeCanvas(drawScaled(video, video.videoWidth, video.videoHeight));
-        if (r) return deliver(target, r);
+        const part = r && s.parts(r);
+        if (part && part.done) return deliver(target, part.done);
+        if (part) msg.textContent = `Animated code: ${part.got} of ${part.n} parts read. Keep the camera on it.`;
+        else if (r) return deliver(target, r);
       }
       setTimeout(tick, 150);
     };
