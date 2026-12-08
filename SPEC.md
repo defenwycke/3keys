@@ -149,3 +149,13 @@ photo" (file input with capture) where a saved page cannot use the camera live. 
 Version: `package.json` version is built into both pages (header and footer, which points to SHA256SUMS). "How 3keys works": a plain explainer inside the offline page (works offline), linked from the home screen.
 
 Not built yet: Sparrow cross-check of the recovery guide, reproducible build + signed release, test on real phones (Android Chrome, iPhone Safari) opening the saved file.
+
+## Added 08.12
+
+- **One card per device at sweep.** After the first card signs, "sign the second card on another offline device" hands on a half-signed sweep: a standard PSBT (QR, text or .psbt file) carrying every deposit's full earlier transaction. The second device reads it from its own wallet map, checks the address again (characters 9–16), and signs with any other card. A card that already signed is refused.
+- **PSBT in and out (BIP174).** The offline Sweep takes a 3keys sweep code or a PSBT: from Sparrow, Nunchuk, Bitcoin Core, or a half-signed sweep. A PSBT is never signed as it came: every input must carry its full earlier transaction (amounts proven) and pay one of this vault's receive cards; there must be exactly one output (no change); the transaction is rebuilt from this page's own wallet map, keeping only the skeleton and this vault's own signatures, and must have the same id. Tested against Bitcoin Core: Core builds a PSBT from the wallet map (watch-only, as Sparrow would), 3keys signs it on two devices, Core accepts and mines it; Core reads 3keys' half-signed PSBT as "next: signer".
+- **Test spend.** Before saving, send a small amount to receive card #1 and move it to the next card with 2 key cards (the helper's "Move within this vault", the combine path): proves the cards really spend, on the real network. On the map sheet: "Test spend on".
+- **Paper that lasts.** Card stock, laser printer, black pigment/archival pen, waterproof sleeve; optionally a steel copy of a card's words kept with that card only.
+- **Yearly look.** Once a year see that each card is where the map sheet says and readable (map sheet has dated lines); every few years, or if a card is worn, run Check my cards offline and copy a worn card onto a fresh printed one.
+- **Later: legacy option.** Inheritance with a dated heir route (miniscript: heir card + either of two solicitors' cards from a fixed date; optionally both solicitors from a later date; heir card in 2 copies) was discussed and left out for now.
+

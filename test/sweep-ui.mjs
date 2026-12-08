@@ -209,13 +209,36 @@ try {
   await offline.click('[data-act=readSweep]');
   await offline.fill('#addrpart', dest.slice(8, 16));
   await offline.click('[data-act=reviewOk]');
-  for (const c of [cards[1], cards[2]]) {
-    await offline.fill('#words', c.words);
-    await offline.fill('#pass', c.pass);
-    await offline.click('[data-act=signKey]');
-  }
-  check('raised-fee sweep signed by keys 2 and 3', await offline.isVisible('text=Signed by keys 2 and 3'));
-  const hex2 = await offline.inputValue('#hex');
+  // One card per device: Key 2 signs here, the half-signed sweep goes to a second offline device for Key 3.
+  await offline.fill('#words', cards[1].words);
+  await offline.fill('#pass', cards[1].pass);
+  await offline.click('[data-act=signKey]');
+  await offline.click('[data-act=handOn]');
+  const half = await offline.inputValue('#half');
+  check('device A: half-signed sweep handed on as a PSBT, Key 2 forgotten', half.startsWith('cHNidP8') && await offline.isVisible('text=This device has forgotten Key 2'));
+  const ctxB = await browser.newContext();
+  const devB = await ctxB.newPage();
+  devB.on('request', (r) => { if (!/^(file|data|blob):/.test(r.url())) offlineRequests.push(r.url()); });
+  devB.on('pageerror', (e) => errors.push(e.message));
+  await devB.goto('file://' + resolve('dist/3keys.html'));
+  await ctxB.setOffline(true);
+  await devB.selectOption('#net', 'regtest');
+  await devB.click('[data-act=startSweep]');
+  await devB.fill('#map', map);
+  await devB.fill('#code', half);
+  await devB.click('[data-act=readSweep]');
+  await devB.fill('#addrpart', dest.slice(8, 16));
+  await devB.click('[data-act=reviewOk]');
+  check('device B: checks the address again, sees Key 2 already signed', await devB.isVisible('text=Key 2 signed. Now any other key card.') && !(await devB.$('[data-act=handOn]')));
+  await devB.fill('#words', cards[1].words);
+  await devB.fill('#pass', cards[1].pass);
+  await devB.click('[data-act=signKey]');
+  check('device B: the card that already signed is refused', await devB.isVisible('text=Key 2 has already signed'));
+  await devB.fill('#words', cards[2].words);
+  await devB.fill('#pass', cards[2].pass);
+  await devB.click('[data-act=signKey]');
+  check('raised-fee sweep signed by keys 2 and 3, on two devices', await devB.isVisible('text=Signed by keys 2 and 3'));
+  const hex2 = await devB.inputValue('#hex');
   const txid2 = await broadcast(hex2);
   const pool = await rpc('getrawmempool');
   check('replacement accepted: new sweep in, stuck one out', pool.includes(txid2) && !pool.includes(txid1));

@@ -8,6 +8,7 @@ import { HDKey } from '@scure/bip32';
 import * as btc from '@scure/btc-signer';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, hexToBytes, utf8ToBytes, concatBytes, randomBytes } from '@noble/hashes/utils.js';
+import { base64 } from '@scure/base';
 
 const H = 0x80000000;
 
@@ -118,7 +119,8 @@ export function parseWalletMap(map, network = 'mainnet') {
 
 function payment(parsed, index) {
   const net = NETWORKS[parsed.network];
-  const legs = parsed.cosigners.map((c) => ({
+  const legs = parsed.cosigners.map((c, i) => ({
+    pos: i + 1, // Key 1, 2 or 3 of the wallet map
     pubkey: c.account.deriveChild(0).deriveChild(index).publicKey,
     fingerprint: c.fingerprint,
     path: [...accountPath(net), 0, index],
@@ -173,6 +175,7 @@ export function buildSweep(map, network, utxos, destination, { feeRate, fee: fix
       txid: u.txid,
       index: u.vout,
       sequence: SWEEP_SEQUENCE,
+      ...(u.raw ? { nonWitnessUtxo: hexToBytes(u.raw) } : {}),
       witnessUtxo: { script: p.script, amount },
       witnessScript: p.witnessScript,
       bip32Derivation: p.legs.map((l) => [l.pubkey, { fingerprint: l.fingerprint, path: l.path }]),
@@ -313,7 +316,7 @@ export function decodeSweepCode(text) {
     const vout = Number(m[2]);
     if (!tx || vout >= tx.outputsLength) throw new Error('sweep code: input points at nothing');
     const out = tx.getOutput(vout);
-    return { txid: tx.id, vout, index: Number(m[3]), amount: out.amount, script: out.script };
+    return { txid: tx.id, vout, index: Number(m[3]), amount: out.amount, script: out.script, raw: txs[tx.id] };
   });
   if (!utxos.length) throw new Error('sweep code: nothing to sweep');
   if (utxos.length > MAX_SWEEP_INPUTS) throw new Error(`sweep code: more than ${MAX_SWEEP_INPUTS} deposits`);
@@ -374,6 +377,86 @@ export function signSweep(psbt, key, map, network) {
   }
   if (!signed) throw new Error('this key signed nothing');
   return tx.toPSBT();
+}
+
+// ---------- PSBT in and out (BIP174): Sparrow, Nunchuk, hardware wallets, or a second 3keys device ----------
+// A PSBT from anywhere is never signed as it came. Every input must carry its full earlier transaction (so the
+// amounts are proven, as with a sweep code), must pay one of THIS vault's receive cards, and the transaction is
+// rebuilt from this page's own wallet map: scripts and key paths come from the map, not from the PSBT. Only the
+// skeleton (inputs, their order and sequence, the one output, version, lock) and any signatures already on it
+// are kept. The rebuilt unsigned transaction must have the same id as the one that came in, so a signature made
+// elsewhere still fits. A bad signature can only make the transaction fail to broadcast; it cannot move money.
+export const isPsbtText = (t) => /^cHNidP8/.test(t.trim());
+export const PSBT_MAGIC = [0x70, 0x73, 0x62, 0x74, 0xff];
+export function psbtFromBytesOrText(data) {
+  if (typeof data !== 'string') return data;
+  const t = data.trim().replace(/\s+/g, '');
+  try { return base64.decode(t); } catch { throw new Error('that PSBT text is damaged'); }
+}
+export const psbtToBase64 = (psbt) => base64.encode(psbt);
+
+export function importPsbt(data, map, network) {
+  const parsed = parseWalletMap(map, network);
+  const net = NETWORKS[network];
+  let tx;
+  try { tx = btc.Transaction.fromPSBT(psbtFromBytesOrText(data), { allowUnknownOutputs: true }); } catch { throw new Error('this is not a PSBT 3keys can read'); }
+  if (tx.outputsLength !== 1) throw new Error(`this transaction has ${tx.outputsLength} outputs. A 3keys sweep has exactly one: in Sparrow, send the whole amount (Max) to a single address, with no change.`);
+  if (!tx.inputsLength) throw new Error('this transaction spends nothing');
+  if (tx.inputsLength > MAX_SWEEP_INPUTS) throw new Error(`more than ${MAX_SWEEP_INPUTS} deposits`);
+  const ins = [];
+  const want = new Map();
+  for (let i = 0; i < tx.inputsLength; i++) {
+    const inp = tx.getInput(i);
+    if (!inp.nonWitnessUtxo) throw new Error('this PSBT does not carry the full earlier transactions, so its amounts cannot be checked offline. In Sparrow they are included unless turned off; a 3keys half-signed sweep always has them.');
+    const raw = bytesToHex(btc.RawTx.encode(inp.nonWitnessUtxo));
+    const prev = btc.Transaction.fromRaw(hexToBytes(raw), { allowUnknownOutputs: true, allowUnknownInputs: true, disableScriptCheck: true, allowLegacyWitnessUtxo: true });
+    const txid = bytesToHex(inp.txid);
+    if (prev.id !== txid) throw new Error('an earlier transaction does not match its id');
+    if (inp.index >= prev.outputsLength) throw new Error('an input points at nothing');
+    const out = prev.getOutput(inp.index);
+    const u = { txid, vout: inp.index, amount: out.amount, script: out.script, raw, sequence: inp.sequence, index: -1, sigs: inp.partialSig || [] };
+    ins.push(u);
+    const k = bytesToHex(out.script);
+    want.set(k, [...(want.get(k) || []), u]);
+  }
+  if (new Set(ins.map((u) => u.txid + ':' + u.vout)).size !== ins.length) throw new Error('repeated input');
+  const destScript = tx.getOutput(0).script;
+  const dest = bytesToHex(destScript);
+  let toCard;
+  let left = ins.length;
+  for (let i = 0; i < SCAN_LIMIT && (left || toCard === undefined); i++) {
+    const s = bytesToHex(payment(parsed, i).script);
+    for (const u of want.get(s) || []) { u.index = i; left--; }
+    if (s === dest) toCard = i;
+    if (!left && toCard === undefined && i > Math.max(...ins.map((u) => u.index)) + COMBINE_AHEAD) break;
+  }
+  if (left) throw new Error('this transaction spends something that is not in this vault (or beyond its first receive cards)');
+  const fresh = new btc.Transaction({ version: tx.version, lockTime: tx.lockTime });
+  for (const u of ins) {
+    const p = payment(parsed, u.index);
+    fresh.addInput({
+      txid: u.txid, index: u.vout, sequence: u.sequence,
+      nonWitnessUtxo: hexToBytes(u.raw),
+      witnessUtxo: { script: p.script, amount: u.amount },
+      witnessScript: p.witnessScript,
+      bip32Derivation: p.legs.map((l) => [l.pubkey, { fingerprint: l.fingerprint, path: l.path }]),
+    });
+  }
+  fresh.addOutput({ script: destScript, amount: tx.getOutput(0).amount });
+  if (fresh.id !== tx.id) throw new Error('this transaction could not be rebuilt exactly from the wallet map');
+  // Keep only signatures by this vault's own keys for that input; note which keys signed every input.
+  let signedBy = null;
+  ins.forEach((u, i) => {
+    const legs = payment(parsed, u.index).legs;
+    const mine = u.sigs.filter(([pub]) => legs.some((l) => bytesToHex(l.pubkey) === bytesToHex(pub)));
+    if (mine.length) fresh.updateInput(i, { partialSig: mine }, true);
+    const pos = mine.map(([pub]) => legs.find((l) => bytesToHex(l.pubkey) === bytesToHex(pub)).pos);
+    signedBy = signedBy === null ? pos : signedBy.filter((p) => pos.includes(p));
+  });
+  const total = ins.reduce((t, u) => t + u.amount, 0n);
+  if (total < tx.getOutput(0).amount) throw new Error('this transaction pays out more than it spends');
+  const destination = btc.Address(net.btc).encode(btc.OutScript.decode(destScript));
+  return { psbt: fresh.toPSBT(), signedBy: (signedBy || []).sort(), toCard, destination };
 }
 
 // Step 2b: once two keys have signed, produce the raw transaction to broadcast.

@@ -80,7 +80,7 @@ function prepare() {
     <p id="picked"><b>${picked().length} of ${f.utxos.length}</b> deposits, ${btcAmt(picked().reduce((t, u) => t + u.amount, 0n))} BTC. ${picked().length < f.utxos.length ? 'The rest stay in the vault: it is <b>not</b> empty afterwards, so keep all key cards.' : ''}</p>
     <fieldset class="panel"><legend>Where to</legend>
       <label style="font-weight:400"><input type="radio" name="where" value="out" ${S.where !== 'combine' ? 'checked' : ''} style="width:auto"> Sweep out to my own wallet</label>
-      <label style="font-weight:400"><input type="radio" name="where" value="combine" ${S.where === 'combine' ? 'checked' : ''} style="width:auto"> Combine into one deposit on receive card #${f.nextFree + 1} of this vault. The vault stays open; one deposit is cheap to sweep later.</label>
+      <label style="font-weight:400"><input type="radio" name="where" value="combine" ${S.where === 'combine' ? 'checked' : ''} style="width:auto"> <b>Move within this vault</b> to receive card #${f.nextFree + 1}: a test spend with a small first deposit, or combine many small deposits into one. The vault stays open; one deposit is cheap to sweep later.</label>
       ${S.feeRate <= 3 ? `<p class="ok">Fees are low right now (${S.feeRate} sat/vB): a good time to combine many small deposits.</p>` : ''}
     </fieldset>
     ${S.where === 'combine' ? `<p>Destination: <b>receive card #${f.nextFree + 1}</b> of this vault, <span class="mono addr">${esc(group4(f.nextFreeAddress))}</span>. Tick that card off: it is used now.</p>

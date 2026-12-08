@@ -172,6 +172,38 @@ try {
       check('fee estimate covers the real size', Number(sweep.fee) >= res.vsize * 2, `estimated ${V.sweepVsize(3, false)} vB, real ${res.vsize} vB`);
     }
   }
+
+  // ---- PSBT from another wallet (as Sparrow would make it): Core watches the wallet map, builds the PSBT,
+  // 3keys signs it with 2 cards on two "devices" (half-signed PSBT handed on), Core broadcasts.
+  await rpc('createwallet', ['watch', true, true, '', false, true]);
+  const imp = await rpc('importdescriptors', [[{ desc: map, timestamp: 'now', range: [0, 39], active: false, internal: false }]], 'watch');
+  check('Core imports the wallet map as a watch-only wallet', imp.every((r) => r.success), JSON.stringify(imp.map((r) => r.error?.message).filter(Boolean)));
+  await rpc('sendtoaddress', [ours[4], 0.3], 'miner');
+  await rpc('generatetoaddress', [1, mineTo]);
+  const dest2 = await rpc('getnewaddress', [], 'receiver');
+  const bal = (await rpc('getbalances', [], 'watch')).watchonly?.trusted ?? (await rpc('getbalances', [], 'watch')).mine.trusted;
+  const funded = await rpc('walletcreatefundedpsbt', [[], [{ [dest2]: bal }], 0, { subtractFeeFromOutputs: [0], includeWatching: true, replaceable: true }], 'watch');
+  const coreP = await rpc('walletprocesspsbt', [funded.psbt, false, 'ALL', true, true], 'watch');
+  let read = null; let why = '';
+  try { read = V.importPsbt(coreP.psbt, map, NET); } catch (e) { why = e.message; }
+  check('3keys reads a PSBT made by another wallet (Core, like Sparrow)', !!read, why);
+  if (read) {
+    const half = V.psbtToBase64(V.signSweep(read.psbt, keys[0], map, NET)); // device A: card 1
+    const again = V.importPsbt(half, map, NET); // device B
+    check('device B sees Key 1 signed', JSON.stringify(again.signedBy) === '[1]');
+    const hex2 = V.finalizeSweep(V.signSweep(again.psbt, keys[2], map, NET));
+    const [res2] = await rpc('testmempoolaccept', [[hex2]]);
+    check('Core accepts it: 2 cards on 2 devices, PSBT from another wallet', res2.allowed, res2['reject-reason'] || '');
+    if (res2.allowed) {
+      await rpc('sendrawtransaction', [hex2]);
+      await rpc('generatetoaddress', [1, mineTo]);
+      const got2 = await rpc('getreceivedbyaddress', [dest2, 1], 'receiver');
+      check('…mined, and the funds arrived', got2 > 0.29, `${got2} BTC`);
+    }
+    // 3keys' own half-signed PSBT is accepted by Core for the other signer (Sparrow / hardware wallet route).
+    const ana = await rpc('analyzepsbt', [half]);
+    check('Core reads a 3keys half-signed PSBT (next: signer)', ana.next === 'signer', ana.next);
+  }
 } catch (e) {
   console.error(e);
   failures++;

@@ -154,5 +154,56 @@ check('sweep size: P2PKH destination counted at 34 bytes (25-byte script)', V.sw
   check('a signed transaction from another vault is refused', foreign);
 }
 
+// PSBT in and out: one card per device, and Sparrow-style PSBTs.
+{
+  const btc = await import('@scure/btc-signer');
+  const { hexToBytes, bytesToHex } = await import('@noble/hashes/utils.js');
+  const net = 'testnet';
+  const keys = [0, 1, 2].map(() => V.keyFromMnemonic(V.newMnemonic(''), '', net));
+  const map = V.walletMap(keys);
+  const addr = V.addresses(map, net, 0, 10);
+  const prev = new btc.Transaction({ allowUnknownInputs: true });
+  prev.addOutputAddress(addr[0].address, 80000n, btc.TEST_NETWORK);
+  prev.addOutputAddress(addr[3].address, 40000n, btc.TEST_NETWORK);
+  prev.addInput({ txid: hexToBytes('22'.repeat(32)), index: 0, finalScriptSig: new Uint8Array([0x51]) });
+  const prevHex = prev.hex;
+  const txid = V.rawTxid(prevHex);
+  const dest = 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx';
+  const code = V.encodeSweepCode({ network: net, wallet: V.walletFingerprint(map), destination: dest, fee: 900n, lockTime: 200, utxos: [{ txid, vout: 0, index: 0 }, { txid, vout: 1, index: 3 }], txs: { [txid]: prevHex } });
+  const req = V.decodeSweepCode(code);
+  const built = V.buildSweep(map, net, req.utxos, req.destination, { fee: req.fee, lockTime: req.lockTime });
+  // Device A: card 2 signs, hands on the half-signed PSBT as text.
+  const half = V.psbtToBase64(V.signSweep(built.psbt, keys[1], map, net));
+  check('half-signed sweep is PSBT text', V.isPsbtText(half));
+  // Device B: reads it from its own wallet map, sees Key 2 signed, signs with card 3, finalizes.
+  const imp = V.importPsbt(half, map, net);
+  check('importing a half-signed sweep: sees Key 2 signed, same destination', JSON.stringify(imp.signedBy) === '[2]' && imp.destination === dest && imp.toCard === undefined, JSON.stringify(imp.signedBy));
+  const info = V.describeSweep(imp.psbt, net);
+  check('importing: amounts come from the earlier transaction', info.total === 120000n && info.fee === 900n);
+  const hex = V.finalizeSweep(V.signSweep(imp.psbt, keys[2], map, net));
+  const out = btc.Transaction.fromRaw(hexToBytes(hex));
+  check('one card per device: the second device completes the sweep', out.inputsLength === 2 && out.getOutput(0).amount === 119100n);
+  // A PSBT without the full earlier transactions is refused (amounts unproven).
+  const bare = new btc.Transaction({ lockTime: 200 });
+  const p0 = V.decodeSweepCode(code).utxos[0];
+  bare.addInput({ txid, index: 0, sequence: V.SWEEP_SEQUENCE, witnessUtxo: { script: p0.script, amount: 80000n } });
+  bare.addOutputAddress(dest, 79000n, btc.TEST_NETWORK);
+  let refusedBare = false; try { V.importPsbt(bare.toPSBT(), map, net); } catch (e) { refusedBare = /full earlier transactions/.test(e.message); }
+  check('a PSBT without the earlier transactions is refused', refusedBare);
+  // A PSBT with change (2 outputs) is refused; one spending another vault is refused.
+  const two = btc.Transaction.fromPSBT(built.psbt);
+  two.addOutputAddress(addr[5].address, 1000n, btc.TEST_NETWORK);
+  let refusedTwo = false; try { V.importPsbt(two.toPSBT(), map, net); } catch (e) { refusedTwo = /exactly one/.test(e.message); }
+  check('a PSBT with 2 outputs (change) is refused', refusedTwo);
+  const other = V.walletMap([0, 1, 2].map(() => V.keyFromMnemonic(V.newMnemonic(''), '', net)));
+  let refusedOther = false; try { V.importPsbt(half, other, net); } catch (e) { refusedOther = /not in this vault/.test(e.message); }
+  check('a PSBT for another vault is refused', refusedOther);
+  // Lied script fields in the PSBT do not matter: they are rebuilt from the wallet map.
+  const fake = btc.Transaction.fromPSBT(built.psbt);
+  fake.updateInput(0, { bip32Derivation: [[keys[0].master.publicKey, { fingerprint: 1, path: [0] }]] }, true);
+  const imp2 = V.importPsbt(fake.toPSBT(), map, net);
+  check('wrong key paths in a PSBT are replaced from the wallet map', !!V.signSweep(imp2.psbt, keys[0], map, net));
+}
+
 console.log(failures ? `\n${failures} FAILED` : '\nALL PASSED');
 process.exit(failures ? 1 : 0);

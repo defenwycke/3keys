@@ -157,6 +157,7 @@ const VIEWS = {
         <li><b>Make the vault.</b> The page makes the 3 keys, then prints the 3 key cards. Copy each key's 12 words onto its card by hand.</li>
         <li><b>Print the kit:</b> map sheet and recovery guide.</li>
         <li><b>Check your cards.</b> Scan the QR on a printed key card, then enter each card's words. The page proves each card opens this vault. Then the receive cards print.</li>
+        <li><b>Test it with a small amount.</b> Send a little to receive card #1, then move it to the next card with 2 key cards (the online helper's <b>Move within this vault</b>). That proves your cards can really spend, on the real network, before you trust the vault with savings.</li>
         <li><b>Hide the 3 key cards</b> in 3 different places.</li>
         <li><b>Fill it.</b> Send bitcoin to receive card #1, tick it, and next time use #2.</li>
         <li><b>Open it once, when you need it.</b> With any 2 key cards, sweep everything to your own wallet. The vault is then empty and retired. To save again, make a new one.</li>
@@ -170,6 +171,8 @@ const VIEWS = {
         <li>Nobody genuine will ever ask for your words. Anyone who does is a thief.</li>
         <li>Losing 1 card is fine: sweep with the other 2 into a new vault, soon.</li>
         <li>Fewer, larger deposits are cheaper to sweep: every deposit adds to the fee of opening the vault.</li>
+        <li><b>Make the paper last.</b> Print on card with a laser printer (inkjet runs when wet, receipt printers fade). Write the words with a black pigment or archival pen, never pencil. Keep each card in a waterproof sleeve. For fire, you can also stamp a card's 12 words into a steel plate and keep it <b>with that card</b>, never with another one.</li>
+        <li><b>Once a year,</b> look at each card where the map sheet says it is: still there, still readable. Scan a key card's QR on the online helper to see the balance (no words needed). Every few years, or if a card looks worn, run <b>Check my cards</b> on an offline device, and copy a worn card onto a fresh printed one.</li>
       </ul>
     </div>
     <div class="panel">
@@ -298,7 +301,8 @@ const VIEWS = {
         <li><b>Check your cards:</b> scan the QR on a <b>printed</b> key card, then enter each key card's words. This proves every card opens the vault the paper describes.</li>`
           : `<li><b>Print the kit:</b> 3 wallet map cards (one goes with each key card), the map sheet and the recovery guide${letterInKit() ? ', and the passphrase letter' : ''}. Write the wallet fingerprint on each key card.</li>
         <li><b>Check your cards:</b> scan a <b>printed</b> wallet map card, then enter each key card${S.multi ? ' (on its own device if you can)' : ''}. This proves every card opens the vault the paper describes.</li>`}
-        <li><b>Print the receive cards.</b> They unlock once all 3 cards pass. Only then send money to receive card #1.</li>
+        <li><b>Print the receive cards.</b> They unlock once all 3 cards pass.</li>
+        <li><b>Test it with a small amount</b> before you save: send a little to receive card #1. On the online helper, Find deposits and choose <b>Move within this vault</b>: it goes to the next receive card, signed here with 2 cards. Once it shows on that card, your vault is proven on the real network. Then save.</li>
       </ol>`}
       <div class="row"><button data-act="goPrint">Print the kit</button><button class="ghost" data-act="startCheck">Check my cards</button></div>
     </div>`;
@@ -409,23 +413,23 @@ const VIEWS = {
     const w = S.sw;
     if (w.step === 'load') {
       return `<h1>Sweep</h1>
-      <p>Step 2 of 3. Step 1 happened on the online helper, which gave you a sweep code. Step 3 is broadcasting what this page signs.</p>
+      <p>Step 2 of 3. Step 1 happened on the online helper, which gave you a sweep code (or in Sparrow or another wallet, which gave you a PSBT). Step 3 is broadcasting what this page signs.</p>
       <div class="panel">
         <label for="map">Wallet map</label>
         <textarea id="map" class="mono" placeholder="wsh(sortedmulti(2,…))#…">${esc(S.map || '')}</textarea>
         ${scanButton('map')}
-        <label for="code">Sweep code</label>
-        <textarea id="code" class="mono" placeholder="3KSWEEP2;…"></textarea>
+        <label for="code">Sweep code, or a PSBT (also a half-signed sweep from another device)</label>
+        <textarea id="code" class="mono" placeholder="3KSWEEP2;…  or  cHNidP8…"></textarea>
         ${scanButton('code')}
-        <label for="codefile" style="font-weight:400">or open the sweep code file</label>
-        <input id="codefile" type="file" accept=".txt,text/plain">
+        <label for="codefile" style="font-weight:400">or open the file</label>
+        <input id="codefile" type="file" accept=".txt,.psbt,text/plain,application/octet-stream">
         <div class="row"><button data-act="readSweep">Read</button><button class="ghost" data-act="home">Back</button></div>
       </div>`;
     }
     const i = w.info;
     const head = `<h1>Sweep</h1>
       <div class="panel ${w.step === 'review' ? 'warn' : ''}">
-        <p>Everything in wallet <b class="mono">${V.walletFingerprint(w.map)}</b> goes to:</p>
+        <p>${w.fromPsbt ? `${i.inputs} deposit${i.inputs === 1 ? '' : 's'} of wallet <b class="mono">${V.walletFingerprint(w.map)}</b> go${i.inputs === 1 ? 'es' : ''} to:` : `Everything in wallet <b class="mono">${V.walletFingerprint(w.map)}</b> goes to:`}</p>
         ${w.selfCard ? `<p class="ok"><b>Combining:</b> this is receive card #${w.selfCard} of this same vault. The vault stays open, holding one deposit.</p>` : ''}
         <p class="mono" style="font-size:20px;word-break:break-all">${w.step === 'review' ? `${esc(group4(i.destination.slice(0, 8)))} <span class="muted">·· ·· ·· ··</span> ${esc(group4(i.destination.slice(16)))}` : esc(group4(i.destination))}</p>
         <table>
@@ -451,13 +455,24 @@ const VIEWS = {
       const n = w.signedBy.length + 1;
       return head + `<div class="panel">
         <h2>Key card ${n} of 2</h2>
-        ${w.signedBy.length ? `<p class="ok">Key ${w.signedBy[0]} signed. Now any other key card.</p>` : '<p>Any key card. Its words and passphrase stay on this offline device and are forgotten after signing.</p>'}
+        ${w.signedBy.length ? `<p class="ok">Key ${w.signedBy[0]} signed. Now any other key card.</p>
+        ${w.signedHere ? `<p class="muted">Safer: <a href="#" data-act="handOn">sign the second card on another offline device</a>, so no device ever sees 2 keys. This page then gives you a half-signed sweep to take there.</p>` : ''}` : '<p>Any key card. Its words and passphrase stay on this offline device and are forgotten after signing.</p>'}
         <label for="words">The 12 words on the card</label>
         <textarea id="words" inputmode="none" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
         <label for="pass">Its passphrase <span class="muted">(leave empty for a Quick vault)</span></label>
         <input id="pass" type="password" inputmode="none" autocomplete="off" autocapitalize="off" spellcheck="false">
       ${wordPad('words', 'pass')}
         <div class="row"><button data-act="signKey">Sign with this card</button><button class="ghost" data-act="home">Cancel</button></div>
+      </div>`;
+    }
+    if (w.step === 'half') {
+      return head + `<div class="panel">
+        <h2>Half-signed by Key ${w.signedBy[0]}</h2>
+        <p>Take this to <b>another offline device</b> with 3keys: Sweep, the same wallet map, and this in the sweep code box. There, check the address again and sign with <b>any other</b> key card. This device has forgotten Key ${w.signedBy[0]}.</p>
+        <p class="muted">It is a standard PSBT: Sparrow, or a hardware wallet through Sparrow, can add the second signature too. It holds no secrets, and it can only pay the address above.</p>
+        ${qrBlock(w.half)}
+        <textarea id="half" class="mono" readonly style="min-height:120px">${esc(w.half)}</textarea>
+        <div class="row"><button data-act="copyHalf">Copy</button><button class="ghost" data-act="saveHalf">Save as file (.psbt)</button><button class="ghost" data-act="home">Done</button></div>
       </div>`;
     }
     return head + `<div class="panel">
@@ -529,7 +544,7 @@ const CREATE = {
       <p>Each key card carries this vault's wallet map QR, its fingerprint and its Key ID, and 12 empty lines. Nothing secret is printed: each key's words go on by hand, next${hp ? ', and the passphrases go in the passphrase letter' : ''}.</p>
       ${nameField()}
       <div class="row"><button data-act="printDoc" data-doc="keys">${hp ? 'Print 3 key cards and the passphrase letter' : 'Print 3 key cards'}</button></div>
-      <p class="muted">Wi-Fi printer? You can print now: no words are on the screen. The words only show once this device is offline again.</p>
+      <p class="muted">Print on card with a laser printer if you can, and have a black pigment or archival pen ready (not pencil). Wi-Fi printer? You can print now: no words are on the screen. The words only show once this device is offline again.</p>
       ${c.noPrinter
         ? `<p class="muted"><b>No printer:</b> use 3 pieces of card or paper. Write "Key 1 of 3", "Key 2 of 3", "Key 3 of 3" and the wallet fingerprint at the top of each, and number 12 lines.${hp ? ' For the passphrase letter, take 2 more sheets and write "Key 1 passphrase", "Key 2 passphrase", "Key 3 passphrase" on each.' : ''} Print the wallet map cards from any printer later: they hold nothing secret.</p>`
         : '<p class="muted">No printer? <a href="#" data-act="noPrinter">Use plain paper instead</a>.</p>'}
@@ -620,6 +635,31 @@ function showKey(k) {
   c.k = k;
   ({ words: c.words, pass: c.pass, rolls: c.rolls } = c.sec[k]);
   c.step = 'words';
+}
+
+// What the signer warns about before signing, for a sweep code and a PSBT alike.
+function sweepWarnings(info) {
+  const rate = Number(info.fee) / V.sweepVsize(info.inputs);
+  let feeWarn = '';
+  const feeHigh = Number(info.fee) * 20 > Number(info.total) || rate > 500;
+  if (Number(info.fee) * 20 > Number(info.total)) feeWarn = `The fee is ${((100 * Number(info.fee)) / Number(info.total)).toFixed(1)}% of what is swept. Make sure that is what you want: the online helper can leave small deposits out.`;
+  if (rate > 500) feeWarn += ` The fee rate is very high (${rate.toFixed(0)} sat/vB). Make a new sweep code with a lower fee unless you are sure.`;
+  // This device's clock gives a rough block height (block 840,000 on 20.04.2024, ~10 min a block).
+  if (S.net === 'mainnet' && info.lockTime > 840000 + (Date.now() / 1000 - 1713571767) / 600 + 1000) {
+    feeWarn += ` This sweep cannot be mined before block ${info.lockTime.toLocaleString('en')}, which looks far in the future. Make a new sweep code unless you are sure.`;
+  }
+  return { feeWarn, feeHigh };
+}
+
+// A PSBT: from Sparrow or another wallet, or a sweep half-signed on another 3keys device.
+function readPsbt(map, data) {
+  const r = V.importPsbt(data, map, S.net);
+  const info = V.describeSweep(r.psbt, S.net);
+  S.map = map;
+  let psbt = r.psbt;
+  const signedBy = r.signedBy.slice(0, 2);
+  S.sw = { step: 'review', map, psbt, info, ...sweepWarnings(info), signedBy, selfCard: r.toCard !== undefined ? r.toCard + 1 : 0, fromPsbt: true };
+  render();
 }
 
 function finishKey() {
@@ -755,7 +795,10 @@ function mapSheet(map) {
     <h3>Where things are</h3>
     <div class="lines">${line('Key 1')}${line('Key 2')}${line('Key 3')}${hasPassphrases() ? line('Passphrase letter') : ''}${line('Receive cards')}</div>
     <h3>Record</h3>
-    <div class="lines">${line('Set up on', bornText())}${line('Cards checked on')}${line('Receive batches printed')}${line('Swept on / to')}</div>
+    <div class="lines">${line('Set up on', bornText())}${line('Test spend on')}${line('Cards checked on')}${line('Receive batches printed')}${line('Swept on / to')}</div>
+    <h3>Yearly look</h3>
+    <p style="font-size:9pt">Once a year: is each card where it says above, and still readable? Write the date. Every few years, or if a card looks worn, run Check my cards on an offline device.</p>
+    <div class="lines">${line('Looked on')}${line('Looked on')}${line('Looked on')}</div>
     <h3>If something goes wrong</h3>
     <p>Lost one key card: nothing is lost. Sweep with the other two into a new vault.<br>
     To open the vault: any 2 key cards${hasPassphrases() ? ', their passphrases' : ''}, and the wallet map (${mapWhere()}).<br>
@@ -785,7 +828,7 @@ function guideSheet(map) {
     <ol>
       <li>Get 3keys from github.com/defenwycke/3keys and check it against SHA256SUMS there.</li>
       <li><b>Online helper</b> (3keys-online.html, on any online device): scan ${mapWhere()}, tap Find deposits, enter the address of your own wallet and make a sweep code.</li>
-      <li><b>3keys page, in airplane mode:</b> Sweep, scan or open the sweep code, check the address, then enter any 2 key cards${hasPassphrases() ? ' and their passphrases' : ' (no passphrases: leave that field empty)'}. It gives you a signed transaction.</li>
+      <li><b>3keys page, in airplane mode:</b> Sweep, scan or open the sweep code, check the address, then enter any 2 key cards${hasPassphrases() ? ' and their passphrases' : ' (no passphrases: leave that field empty)'}. It gives you a signed transaction. Safer: after the first card, choose "sign the second card on another offline device" and finish there, so no device sees 2 keys. A PSBT from Sparrow or another wallet can be used in place of the sweep code.</li>
       <li><b>Online helper again:</b> Broadcast. Then check the money arrived in your own wallet.</li>
     </ol>
     <p>On one phone: open both pages in Safari or Chrome first, then turn on airplane mode for step 3 and off again for step 4, copying the codes between the two tabs. The online helper never asks for words.</p>
@@ -1120,25 +1163,23 @@ const ACT = {
   readSweep: async () => {
     const map = val('map').trim();
     const file = document.getElementById('codefile').files[0];
-    const code = file ? await file.text() : val('code');
+    let code = val('code');
+    let bin = null;
+    if (file) {
+      const b = new Uint8Array(await file.arrayBuffer());
+      if (V.PSBT_MAGIC.every((x, i) => b[i] === x)) bin = b;
+      else code = new TextDecoder().decode(b);
+    }
     netFromMap(map);
     V.parseWalletMap(map, S.net);
+    if (bin || V.isPsbtText(code)) return readPsbt(map, bin || code);
     const req = V.decodeSweepCode(code);
     if (req.network !== S.net) throw new Error(`This sweep code is for ${NET_LABEL[req.network]}. Choose that network on the home screen.`);
     if (req.wallet !== V.walletFingerprint(map)) throw new Error('This sweep code was made for a different wallet map.');
     // Rebuild the whole transaction from our own wallet map: the code only names coins, amount and destination.
     const built = V.buildSweep(map, S.net, req.utxos, req.destination, { fee: req.fee, lockTime: req.lockTime });
     const info = V.describeSweep(built.psbt, S.net);
-    const rate = Number(info.fee) / V.sweepVsize(info.inputs);
-    let feeWarn = '';
-    const feeHigh = Number(info.fee) * 20 > Number(info.total) || rate > 500;
-    if (Number(info.fee) * 20 > Number(info.total)) feeWarn = `The fee is ${((100 * Number(info.fee)) / Number(info.total)).toFixed(1)}% of what is swept. Make sure that is what you want: the online helper can leave small deposits out.`;
-    if (rate > 500) feeWarn += ` The fee rate is very high (${rate.toFixed(0)} sat/vB). Make a new sweep code with a lower fee unless you are sure.`;
-    // This device's clock gives a rough block height (block 840,000 on 20.04.2024, ~10 min a block).
-    // A lock far above it would only delay the sweep, but it is worth a second look.
-    if (S.net === 'mainnet' && info.lockTime > 840000 + (Date.now() / 1000 - 1713571767) / 600 + 1000) {
-      feeWarn += ` This sweep cannot be mined before block ${info.lockTime.toLocaleString('en')}, which looks far in the future. Make a new sweep code unless you are sure.`;
-    }
+    const { feeWarn, feeHigh } = sweepWarnings(info);
     S.map = map;
     // Combining: the destination is one of this vault's own receive cards.
     let selfCard = 0;
@@ -1149,12 +1190,29 @@ const ACT = {
     S.sw = { step: 'review', map, psbt: built.psbt, info, feeWarn, feeHigh, signedBy: [], selfCard };
     render();
   },
+  handOn: () => {
+    const w = S.sw;
+    w.half = V.psbtToBase64(w.psbt);
+    w.psbt = null;
+    w.step = 'half';
+    render();
+  },
+  copyHalf: async (el) => {
+    try { await navigator.clipboard.writeText(S.sw.half); el.textContent = 'Copied'; } catch { document.getElementById('half').select(); }
+  },
+  saveHalf: () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([V.psbtFromBytesOrText(S.sw.half)], { type: 'application/octet-stream' }));
+    a.download = 'half-signed-sweep.psbt';
+    a.click();
+  },
   reviewOk: () => {
     const dest = S.sw.info.destination.toLowerCase();
     let part = val('addrpart').toLowerCase().replace(/[\s-]/g, '');
     if (part.startsWith('bitcoin:')) part = part.slice(8).split('?')[0];
     if (part !== dest && part !== dest.slice(8, 16)) { S.err = 'That does not match the address above. Read characters 9 to 16 from your own wallet, not from this page. If they really differ, do not sign: the address was changed.'; return render(); }
     if (S.sw.feeHigh && !document.getElementById('feeok')?.checked) { S.err = 'Read the fee, then tick the box to accept it, or make a new sweep code with a lower fee.'; return render(); }
+    if (S.sw.signedBy.length >= 2) { S.sw.hex = V.finalizeSweep(S.sw.psbt); S.sw.psbt = null; S.sw.step = 'done'; return render(); }
     S.sw.step = 'key';
     render();
   },
@@ -1169,6 +1227,7 @@ const ACT = {
     if (w.signedBy.includes(pos)) { S.err = `Key ${pos} has already signed. Use one of the other two cards.`; return render(); }
     w.psbt = V.signSweep(w.psbt, key, w.map, S.net);
     w.signedBy.push(pos);
+    w.signedHere = true;
     if (w.signedBy.length === 2) {
       w.hex = V.finalizeSweep(w.psbt);
       w.psbt = null;
