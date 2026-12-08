@@ -73,6 +73,9 @@ function prepare() {
   ${f ? `<div class="panel">
     <h2>${f.utxos.length} deposit${f.utxos.length === 1 ? '' : 's'} · ${btcAmt(f.total)} BTC</h2>
     <p class="muted">Wallet <b class="mono">${f.wallet}</b> · checked receive cards #1–${f.scanned}</p>
+    ${f.cutoff ? `<p class="bad">Stopped at card #${f.scanned}: cards were still in use there. Deposits beyond it are not shown.</p>` : ''}
+    ${f.ignored ? `<p class="bad">The server listed ${f.ignored} deposit${f.ignored === 1 ? '' : 's'} its own transactions do not back up: left out. Check with another server.</p>` : ''}
+    <p class="muted">A server can hide deposits, but cannot invent spendable ones. Before you call the vault empty or retire it, run Find deposits with a second server (Advanced), or look in Sparrow.</p>
     ${f.utxos.length ? `
     <p class="muted">Each deposit adds about ${V.INPUT_VBYTES} vB to the sweep: at ${S.feeRate} sat/vB that is ${btcAmt(Math.ceil(V.INPUT_VBYTES * S.feeRate))} BTC each. Untick a deposit to leave it in the vault for later; deposits worth less than that are left out already.</p>
     <p class="muted">KB: how much each deposit adds to the sweep code (it carries the deposit's whole earlier transaction). Exchange payouts can be big; a sweep code over about 20 KB is easier to move as a file than by QR.</p>
@@ -91,7 +94,7 @@ function prepare() {
     <label for="fee">Fee rate (sat/vB)</label>
     <input id="fee" type="number" min="1" step="0.1" value="${S.feeRate ?? ''}">
     <p class="muted">Estimated size ${V.sweepVsize(picked().length)} vB.</p>
-    <div class="row"><button data-act="make">Make sweep code</button></div>` : '<p>Nothing to sweep yet.</p>'}
+    <div class="row"><button data-act="make">Make sweep code</button></div>` : '<p>Nothing found. If you expected something, check with a second server before you believe it: a server can hide deposits.</p>'}
   </div>` : ''}`;
 }
 
@@ -165,13 +168,19 @@ async function slot(fn) {
   inflight++;
   try { return await fn(); } finally { inflight--; queue.shift()?.(); }
 }
+// The server is not trusted: no redirects to other hosts, and no waiting forever.
+const TIMEOUT_MS = 20000;
+function fetchServer(path, opts = {}) {
+  return fetch(S.server + path, { ...opts, redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT_MS) })
+    .catch((e) => { throw e.name === 'TimeoutError' ? Object.assign(new Error(`the server did not answer within ${TIMEOUT_MS / 1000} s`), { retry: true }) : e; });
+}
 const getJSON = (path) => getFrom(path, (r) => r.json());
 const getText = (path) => getFrom(path, (r) => r.text());
 async function getFrom(path, read) {
   for (let attempt = 0; ; attempt++) {
     try {
       return await slot(async () => {
-        const r = await fetch(S.server + path);
+        const r = await fetchServer(path);
         if (r.status === 429 || r.status >= 500) throw Object.assign(new Error(`server answered ${r.status} for ${path}`), { retry: true });
         if (!r.ok) throw new Error(`server answered ${r.status} for ${path}`);
         return read(r);
@@ -195,6 +204,7 @@ async function findDeposits() {
   let from = 0;
   let emptyRun = 0;
   let lastUsed = -1;
+  let cutoff = false;
   for (;;) {
     const addrs = V.addresses(map, S.net, from, GAP);
     let done = 0;
@@ -203,6 +213,7 @@ async function findDeposits() {
       progress(`Looking up receive cards #${from + 1}–${from + GAP}: ${++done} of ${GAP}…`);
       const used = info.chain_stats.tx_count + info.mempool_stats.tx_count > 0;
       const list = used ? await getJSON(`/address/${a.address}/utxo`) : [];
+      if (!Array.isArray(list) || list.length > 500) throw new Error('the server sent an impossible deposit list');
       return { a, used, list };
     }));
     for (const s of stats) if (s.used) lastUsed = Math.max(lastUsed, s.a.index);
@@ -215,7 +226,7 @@ async function findDeposits() {
     // Past the printed batches, stop only after 2 unused batches in a row: a skipped batch must not hide later deposits.
     emptyRun = stats.some((s) => s.used) ? 0 : emptyRun + 1;
     if (from >= S.batch * GAP && emptyRun >= 2) break;
-    if (from >= V.SCAN_LIMIT) break;
+    if (from >= V.SCAN_LIMIT) { cutoff = emptyRun < 2; break; }
   }
   utxos.sort((x, y) => x.index - y.index);
   // The offline signer needs each deposit's whole earlier transaction, to read the true amounts itself.
@@ -228,6 +239,18 @@ async function findDeposits() {
     if (!/^(?:[0-9a-f]{2})+$/.test(hex) || V.rawTxid(hex) !== id) throw new Error('the server sent a transaction that does not match its id');
     txs[id] = hex;
   }));
+  // Amounts and owners come from the transactions themselves, never from the server's list: a deposit the server
+  // shrank would otherwise be unticked as "worth less than its fee" and quietly left behind.
+  const seen = new Set();
+  let ignored = 0;
+  for (let i = utxos.length - 1; i >= 0; i--) {
+    const u = utxos[i];
+    const o = V.outputOf(txs[u.txid], u.vout, S.net);
+    const key = u.txid + ':' + u.vout;
+    if (!o || o.address !== V.addresses(map, S.net, u.index, 1)[0].address || seen.has(key)) { utxos.splice(i, 1); ignored++; continue; }
+    seen.add(key);
+    u.amount = o.amount;
+  }
   let feeRate = null;
   try {
     const est = await getJSON('/fee-estimates');
@@ -237,13 +260,13 @@ async function findDeposits() {
   // Anti-fee-sniping: lock the sweep to the current height, as Bitcoin Core does.
   let lockTime = 0;
   try {
-    const r = await fetch(S.server + '/blocks/tip/height');
+    const r = await fetchServer('/blocks/tip/height');
     const h = Number((await r.text()).trim());
     if (r.ok && Number.isInteger(h) && h > 0 && h <= V.MAX_LOCK_HEIGHT) lockTime = h;
   } catch { /* no lock: still valid, just without the anti-sniping hint */ }
   const nextFree = lastUsed + 1; // combining goes to the first card after the last one ever used
   const nextFreeAddress = V.addresses(map, S.net, nextFree, 1)[0].address;
-  return { utxos, txs, total: utxos.reduce((t, u) => t + u.amount, 0n), wallet: V.walletFingerprint(map), scanned: from, feeRate, lockTime, nextFree, nextFreeAddress };
+  return { utxos, txs, total: utxos.reduce((t, u) => t + u.amount, 0n), wallet: V.walletFingerprint(map), scanned: from, feeRate, lockTime, nextFree, nextFreeAddress, cutoff, ignored };
 }
 
 const ACT = {
@@ -306,7 +329,7 @@ const ACT = {
         const map = val('bumpmap').trim();
         if (!map) throw new Error('A signed transaction also needs the wallet map: scan the QR on your map sheet.');
         const coin = /\/48h\/(\d)h\//.exec(map)?.[1];
-        if ((coin === '0') !== (S.net === 'mainnet')) throw new Error('This wallet map is for another network: choose it under Advanced.');
+        if ((coin === '0') !== (S.net === 'mainnet')) throw new Error(`This wallet map is for ${(coin === '0') ? NET_LABEL.mainnet : NET_LABEL.testnet}: choose that network at the top of this page.`);
         readServer();
         S.busy = 'Fetching the deposits\' earlier transactions…';
         render();
@@ -319,7 +342,9 @@ const ACT = {
         }
         code = V.sweepCodeFromSigned(hex, map, S.net, prev);
       }
-      S.bumped = V.bumpSweepCode(code, rate);
+      let height;
+      try { const r = await fetchServer('/blocks/tip/height'); const h = Number((await r.text()).trim()); if (r.ok && Number.isInteger(h)) height = h; } catch {}
+      S.bumped = V.bumpSweepCode(code, rate, height);
     } catch (e) { S.err = e.message; }
     S.busy = '';
     render();
@@ -341,7 +366,7 @@ const ACT = {
     S.busy = 'Broadcasting…';
     render();
     try {
-      const r = await fetch(S.server + '/tx', { method: 'POST', body: hex });
+      const r = await fetchServer('/tx', { method: 'POST', body: hex });
       const text = await r.text();
       if (!r.ok) throw new Error(text);
       if (text.trim() !== V.rawTxid(hex)) throw new Error('the server answered with an id that is not this transaction\'s. Check your own wallet before trusting it.');
@@ -361,7 +386,7 @@ app.addEventListener('click', (e) => {
 app.addEventListener('change', (e) => {
   if (e.target.classList.contains('pick') && S.found) { S.found.utxos[Number(e.target.dataset.i)].use = e.target.checked; keepFields(); render(); }
   if (e.target.name === 'where') { keepFields(); S.where = e.target.value; render(); }
-  if (e.target.id === 'net') { S.map = val('map') || S.map; S.net = e.target.value; S.server = SERVERS[S.net]; S.found = null; render(); }
+  if (e.target.id === 'net') { S.map = val('map') || S.map; const own = S.server && !Object.values(SERVERS).includes(S.server); S.net = e.target.value; if (!own) S.server = SERVERS[S.net]; else S.err = 'Your own server is still set. Make sure it is for this network.'; S.found = null; render(); }
 });
 
 render();

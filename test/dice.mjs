@@ -223,5 +223,22 @@ check('sweep size: P2PKH destination counted at 34 bytes (25-byte script)', V.sw
   check('a sweep to a pay-to-anchor address (anyone can take it) is refused', refused(() => V.decodeSweepCode(p2a), /never pay/));
 }
 
+// Audit 08.12: the same public key under another chain code (one card would sign twice), re-serialised xpubs, periodic dice.
+{
+  const { HDKey } = await import('@scure/bip32');
+  const net = 'testnet';
+  const ks = [0, 1, 2].map(() => V.keyFromMnemonic(V.newMnemonic(''), '', net));
+  const a = ks[0].account;
+  const twin = new HDKey({ versions: V.NETWORKS[net].versions, publicKey: a.publicKey, chainCode: new Uint8Array(32).fill(7), depth: 4, index: a.index, parentFingerprint: a.parentFingerprint });
+  let refusedTwin = false;
+  try { V.walletMap([ks[0], { ...ks[1], xpub: twin.publicExtendedKey }, ks[2]]); } catch (e) { refusedTwin = /twice/.test(e.message); }
+  check('a wallet map holding one public key twice (other chain code) is refused', refusedTwin);
+  // Same key, other parent fingerprint in the encoding: the card still opens the vault.
+  const reser = new HDKey({ versions: V.NETWORKS[net].versions, publicKey: a.publicKey, chainCode: a.chainCode, depth: 4, index: a.index, parentFingerprint: 0x12345678 });
+  const map2 = V.walletMap([{ ...ks[0], xpub: reser.publicExtendedKey }, ks[1], ks[2]]);
+  check('a re-serialised xpub (other metadata) still matches its card', V.keyPosition(map2, ks[0], net) > 0);
+  check('dice check: repeating blocks are flagged', V.diceCheck('142635'.repeat(9)).ok === false && V.diceCheck('615243'.repeat(9) + '1').ok === false);
+}
+
 console.log(failures ? `\n${failures} FAILED` : '\nALL PASSED');
 process.exit(failures ? 1 : 0);

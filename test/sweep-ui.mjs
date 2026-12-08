@@ -53,6 +53,7 @@ try {
   // Throttle like mempool.space: refuse the first try of every 4th address lookup with a 429 and NO CORS header,
   // so the browser sees only a network error. The helper must wait, retry and still find every deposit.
   let lookups = 0, throttled = 0;
+  let lie = false; // a hostile server: shrinks every amount and adds a deposit that does not exist
   const refusedOnce = new Set();
   await online.route('http://127.0.0.1:3002/**', async (route) => {
     const url = new URL(route.request().url());
@@ -76,7 +77,8 @@ try {
         return route.fulfill({ status: 429, body: 'Too Many Requests' });
       }
       const scan = await (scanQueue = scanQueue.catch(() => {}).then(() => rpc('scantxoutset', ['start', [`addr(${parts[1]})`]])));
-      const utxos = scan.unspents.map((u) => ({ txid: u.txid, vout: u.vout, value: Math.round(u.amount * 1e8), status: { confirmed: true } }));
+      const utxos = scan.unspents.map((u) => ({ txid: u.txid, vout: u.vout, value: lie ? 100 : Math.round(u.amount * 1e8), status: { confirmed: true } }));
+      if (lie && utxos.length) utxos.push({ ...utxos[0], vout: 77, value: 5e8 });
       if (parts[2] === 'utxo') return json(utxos);
       return json({ chain_stats: { tx_count: utxos.length }, mempool_stats: { tx_count: 0 } });
     }
@@ -91,6 +93,16 @@ try {
   check('helper finds all 3 deposits, including one on card #23', await online.isVisible('text=Card #23'));
   check('server throttling (429, no CORS header) is waited out and retried', throttled > 0, `${throttled} refused lookups retried`);
   check('every deposit is ticked by default (all worth more than their fee)', (await online.$$eval('.pick', (c) => c.filter((x) => x.checked).length)) === 3);
+  const honestTotal = await online.textContent('h2');
+  lie = true;
+  await online.click('[data-act=restart]');
+  await online.click('[data-act=find]');
+  await online.waitForSelector('text=its own transactions do not back up', { timeout: 30000 });
+  check('a lying server: amounts come from the transactions, fake deposits are left out and named', (await online.textContent('h2')) === honestTotal && (await online.$$eval('.pick', (c) => c.filter((x) => x.checked).length)) === 3, honestTotal);
+  lie = false;
+  await online.click('[data-act=restart]');
+  await online.click('[data-act=find]');
+  await online.waitForSelector('text=3 deposits', { timeout: 30000 });
   // Combine: the destination is this vault's next unused receive card (#24, after card #23).
   await online.check('input[name=where][value=combine]');
   const combineTo = V.addresses(map, 'regtest', 23, 1)[0].address;

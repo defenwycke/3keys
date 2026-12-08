@@ -260,6 +260,14 @@ for (let k = 0; k < 2; k++) {
   await page.click('[data-act=wroteWords]');
 }
 
+// ---- Opened by another page: refuse to run (an opener on the same site could read what is typed).
+{
+  const [popup] = await Promise.all([page.waitForEvent('popup'), page.evaluate((u) => window.open(u), page.url())]);
+  await popup.waitForLoadState();
+  check('opened by another page: refuses to run', (await popup.textContent('#app')).includes('opened by another page'));
+  await popup.close();
+}
+
 // ---- Quick: this device picks the words; no dice, no passphrases.
 await page.reload(); // mid-create (Key 3 of the dice-only vault): start over
 await page.selectOption('#net', 'regtest');

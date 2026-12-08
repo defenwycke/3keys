@@ -27,6 +27,13 @@ if (window.top !== window.self) {
   app.textContent = '3keys does not run inside another page. Open it on its own, from its own address or saved file.';
   throw new Error('framed');
 }
+// Nor when another page opened it: an opener on the same site could read what is typed here, and any opener can
+// later send this tab to a look-alike page.
+if (window.opener) {
+  try { window.opener = null; } catch {}
+  app.textContent = '3keys was opened by another page. Close this tab and open 3keys on its own: type its address, or open your saved file.';
+  throw new Error('opened by another page');
+}
 const printEl = document.getElementById('print');
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -215,6 +222,7 @@ const VIEWS = {
 
   create: () => {
     const c = S.c;
+    if (c.step === 'pass' && c.pass == null) c.pass = V.newPassphrase(); // drawn only now: this screen never shows online
     const n = c.k + 1;
     if (c.step === 'mode') return CREATE.mode();
     if (c.step === 'print') return CREATE.print();
@@ -370,7 +378,7 @@ const VIEWS = {
       <label for="words">The 12 words on the card</label>
       <textarea id="words" inputmode="none" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
       <label for="pass">Its passphrase <span class="muted">(leave empty for a Quick vault)</span></label>
-      <input id="pass" type="password" inputmode="none" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <input id="pass" type="text" class="secret" inputmode="none" autocomplete="off" autocapitalize="off" spellcheck="false">
       ${wordPad('words', 'pass')}
       ${k.msg ? `<p class="${k.msgOk ? 'ok' : 'bad'}">${esc(k.msg)}</p>` : ''}
       <div class="row"><button data-act="checkKey">Check this card</button></div>
@@ -430,12 +438,12 @@ const VIEWS = {
     const i = w.info;
     const head = `<h1>Sweep</h1>
       <div class="panel ${w.step === 'review' ? 'warn' : ''}">
-        <p>${w.fromPsbt ? `${i.inputs} deposit${i.inputs === 1 ? '' : 's'} of wallet <b class="mono">${V.walletFingerprint(w.map)}</b> go${i.inputs === 1 ? 'es' : ''} to:` : `Everything in wallet <b class="mono">${V.walletFingerprint(w.map)}</b> goes to:`}</p>
+        <p>${w.fromPsbt ? `${i.inputs} deposit${i.inputs === 1 ? '' : 's'} of wallet <b class="mono">${V.walletFingerprint(w.map)}</b> go${i.inputs === 1 ? 'es' : ''} to:` : `The ${i.inputs} deposit${i.inputs === 1 ? '' : 's'} the online helper found in wallet <b class="mono">${V.walletFingerprint(w.map)}</b> go${i.inputs === 1 ? 'es' : ''} to:`}</p>
         ${w.selfCard ? `<p class="ok"><b>Combining:</b> this is receive card #${w.selfCard} of this same vault. The vault stays open, holding one deposit.</p>` : ''}
         <p class="mono" style="font-size:20px;word-break:break-all">${w.step === 'review' ? `${esc(group4(i.destination.slice(0, 8)))} <span class="muted">·· ·· ·· ··</span> ${esc(group4(i.destination.slice(16)))}` : esc(group4(i.destination))}</p>
         <table>
           <tr><td>From</td><td>${i.inputs} deposit${i.inputs === 1 ? '' : 's'}, ${btc(i.total)} BTC</td></tr>
-          <tr><td>Fee</td><td>${btc(i.fee)} BTC (${(Number(i.fee) / V.sweepVsize(i.inputs)).toFixed(1)} sat/vB)</td></tr>
+          <tr><td>Fee</td><td>${btc(i.fee)} BTC (${(Number(i.fee) / V.sweepVsize(i.inputs, V.destScriptLength(i.destination, S.net))).toFixed(1)} sat/vB)</td></tr>
           <tr><td><b>Arrives</b></td><td><b>${btc(i.amount)} BTC</b></td></tr>
           <tr><td>Valid from</td><td>block ${(i.lockTime + 1).toLocaleString('en')}${i.rbf ? ' · fee can be raised later' : ''}</td></tr>
         </table>
@@ -448,7 +456,7 @@ const VIEWS = {
         <input id="addrpart" class="mono" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="8 characters" style="max-width:16em">
         ${scanButton('addrpart')}
         <p class="muted">Or scan your wallet's receive QR code. If your wallet hides the middle of the address, use its "copy" or "show full address" option. Malware can make an address that starts and ends like yours: the middle is where it gives itself away.</p>
-        ${w.feeHigh ? `<label style="font-weight:400"><input type="checkbox" id="feeok" style="width:auto"> I have read the fee above and accept it</label>` : ''}
+        ${w.feeHigh ? `<label style="font-weight:400"><input type="checkbox" id="feeok" style="width:auto"> I have read the warning above and accept it</label>` : ''}
         <div class="row"><button data-act="reviewOk">Continue to signing</button><button class="ghost" data-act="home">Cancel</button></div>
       </div>`;
     }
@@ -461,7 +469,7 @@ const VIEWS = {
         <label for="words">The 12 words on the card</label>
         <textarea id="words" inputmode="none" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
         <label for="pass">Its passphrase <span class="muted">(leave empty for a Quick vault)</span></label>
-        <input id="pass" type="password" inputmode="none" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <input id="pass" type="text" class="secret" inputmode="none" autocomplete="off" autocapitalize="off" spellcheck="false">
       ${wordPad('words', 'pass')}
         <div class="row"><button data-act="signKey">Sign with this card</button><button class="ghost" data-act="home">Cancel</button></div>
       </div>`;
@@ -516,7 +524,7 @@ const REBUILD = () => {
       <label for="words">The 12 words on the card</label>
       <textarea id="words" inputmode="none" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
       <label for="pass">Its passphrase <span class="muted">(leave empty for a Quick vault)</span></label>
-      <input id="pass" type="password" inputmode="none" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <input id="pass" type="text" class="secret" inputmode="none" autocomplete="off" autocapitalize="off" spellcheck="false">
       ${wordPad('words', 'pass')}
       <div class="row"><button data-act="rebuildKey">Add this card</button><button class="ghost" data-act="home">Cancel</button></div>
     </div>`;
@@ -601,7 +609,7 @@ const CREATE = {
       : "<p>Required with this card's words. <b>Nothing to write yet:</b> once all 3 keys are made and the key cards are printed, it is shown again with the words, to write in the passphrase letter.</p>"}
     <div class="pass mono">${esc(S.c.pass)}</div>
     <div class="row"><button data-act="newPass" class="ghost">Another one</button><button data-act="ownPass" class="ghost">Use my own</button></div>
-    ${S.c.own ? `<label for="ownpass">Your passphrase (at least 6 words or 30 characters)</label><input id="ownpass" type="password" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+    ${S.c.own ? `<label for="ownpass">Your passphrase (at least 6 words or 30 characters)</label><input id="ownpass" type="text" class="secret" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
     <label style="font-weight:400"><input type="checkbox" id="showown" style="width:auto"> Show it while I type</label>
     <p class="muted">It is used <b>exactly</b> as you type it: capitals, spaces and punctuation all count. Write it in both copies of the letter exactly the same way.</p>` : ''}
     <div class="row"><button data-act="keepPass">${S.c.single ? 'I have it memorised and written in both copies of the letter' : 'Use this passphrase'}</button></div>`,
@@ -610,7 +618,8 @@ const CREATE = {
 
 // quick: this device picks the words, no dice, no passphrase.
 function newKeyState(k, keys, diceOnly = false, single = false, quick = false, sec = []) {
-  return { k, keys, diceOnly, single, quick, sec, step: quick ? 'words' : 'dice', words: quick ? V.newMnemonic('') : null, rolls: null, pass: quick ? '' : V.newPassphrase(), own: false };
+  // Nothing secret is made here: this can run online. The passphrase is made at its own step, which runs offline.
+  return { k, keys, diceOnly, single, quick, sec, step: quick ? 'words' : 'dice', words: null, rolls: null, pass: quick ? '' : null, own: false };
 }
 
 // One device: keep each key's secrets in memory until its words are on its printed card. Returns false on a repeat.
@@ -647,14 +656,16 @@ function showKey(k) {
 
 // What the signer warns about before signing, for a sweep code and a PSBT alike.
 function sweepWarnings(info) {
-  const rate = Number(info.fee) / V.sweepVsize(info.inputs);
+  const rate = Number(info.fee) / V.sweepVsize(info.inputs, V.destScriptLength(info.destination, S.net));
   let feeWarn = '';
-  const feeHigh = Number(info.fee) * 20 > Number(info.total) || rate > 500;
+  let feeHigh = Number(info.fee) * 20 > Number(info.total) || rate > 200;
   if (Number(info.fee) * 20 > Number(info.total)) feeWarn = `The fee is ${((100 * Number(info.fee)) / Number(info.total)).toFixed(1)}% of what is swept. Make sure that is what you want: the online helper can leave small deposits out.`;
-  if (rate > 500) feeWarn += ` The fee rate is very high (${rate.toFixed(0)} sat/vB). Make a new sweep code with a lower fee unless you are sure.`;
+  if (rate > 200) feeWarn += ` The fee rate is very high (${rate.toFixed(0)} sat/vB). Make a new sweep code with a lower fee unless you are sure.`;
   // This device's clock gives a rough block height (block 840,000 on 20.04.2024, ~10 min a block).
-  if (S.net === 'mainnet' && info.lockTime > 840000 + (Date.now() / 1000 - 1713571767) / 600 + 1000) {
-    feeWarn += ` This sweep cannot be mined before block ${info.lockTime.toLocaleString('en')}, which looks far in the future. Make a new sweep code unless you are sure.`;
+  // More than about a day ahead: a server lied about the height. Accepting it must be a deliberate tick.
+  if (S.net === 'mainnet' && info.lockTime > 840000 + (Date.now() / 1000 - 1713571767) / 600 + 300) {
+    feeWarn += ` This sweep cannot be mined before block ${info.lockTime.toLocaleString('en')}, which looks like the future (check this device's date). Make a new sweep code with another server unless you are sure.`;
+    feeHigh = true;
   }
   return { feeWarn, feeHigh };
 }
@@ -841,9 +852,9 @@ function guideSheet(map) {
       <li><b>3keys page, in airplane mode:</b> Sweep, scan or open the sweep code, check the address, then enter any 2 key cards${hasPassphrases() ? ' and their passphrases' : ' (no passphrases: leave that field empty)'}. It gives you a signed transaction. Safer: after the first card, choose "sign the second card on another offline device" and finish there, so no device sees 2 keys. A PSBT from Sparrow or another wallet can be used in place of the sweep code.</li>
       <li><b>Online helper again:</b> Broadcast. Then check the money arrived in your own wallet.</li>
     </ol>
-    <p>On one phone: open both pages in Safari or Chrome first, then turn on airplane mode for step 3 and off again for step 4, copying the codes between the two tabs. The online helper never asks for words.</p>
+    <p>On one phone: open both pages in Safari or Chrome first, then turn on airplane mode for step 3. Copy the signed transaction, then <b>close the 3keys tab</b> before you turn airplane mode off for step 4: no key words stay open on a device that goes online. The online helper never asks for words.</p>
     <h3>Without 3keys (Sparrow Wallet)</h3>
-    <p><b>1. Watch the vault (online computer, no words).</b> ${coin ? 'Tools → Restart In → Signet (practice coins). ' : ''}File → New Wallet → Multi Signature, 2 of 3, Native Segwit (P2WSH). Next to <b>Descriptor</b>, click the <b>camera button</b> and scan ${mapOnline()} (or click Edit… and paste the wallet map below): all 3 keys fill in. Apply. The addresses must match your receive cards. Balance looks short? Raise the gap limit (Settings → Advanced) to the highest receive card number used, plus 20. Create a transaction that sends everything to your own wallet and save it unsigned (PSBT) to a USB stick.</p>
+    <p><b>1. Watch the vault (online computer, no words).</b> ${coin ? 'Tools → Restart In → Signet (practice coins). ' : ''}File → New Wallet → Multi Signature, 2 of 3, Native Segwit (P2WSH). Next to <b>Descriptor</b>, click the <b>camera button</b> and scan ${mapOnline()} (or click Edit… and paste the wallet map below): all 3 keys fill in. Apply. The addresses must match your receive cards. Balance looks short? Raise the gap limit (Settings → Advanced) to the highest receive card number used, plus 20. Create a transaction that sends everything to your own wallet (Max: one output, no change, because change would go to an address 3keys never checks) and save it unsigned (PSBT) to a USB stick.</p>
     <p><b>Never scan the wallet map QR into a single key's tpub box:</b> Sparrow then takes only the first key, Key 1, again. For one key at a time, use that key's own QR below.</p>
     <p><b>2. Sign (a computer in airplane mode, reset afterwards).</b> ${coin ? 'Tools → Restart In → Signet first, here too. ' : ''}New wallet → Multi Signature, 2 of 3, Native Segwit (P2WSH). For two keystores: New or Imported Software Wallet → Mnemonic Words (BIP39), the card's 12 words${hasPassphrases() ? ', and its passphrase <b>exactly as written in the letter</b> (3keys-made ones are lower case, joined by "-")' : ' and no passphrase'}, derivation m/48'/${coin}'/0'/2'. Third keystore: xPub / Watch Only, for <b>the key whose card you do not have</b>: its fingerprint and its own QR below. Load the PSBT, sign, save it.</p>
     <p><b>3. Send (back on the online computer).</b> Load the signed transaction in the watching wallet and Broadcast.</p>
@@ -1238,7 +1249,7 @@ const ACT = {
     let part = val('addrpart').toLowerCase().replace(/[\s-]/g, '');
     if (part.startsWith('bitcoin:')) part = part.slice(8).split('?')[0];
     if (part !== dest && part !== dest.slice(8, 16)) { S.err = 'That does not match the address above. Read characters 9 to 16 from your own wallet, not from this page. If they really differ, do not sign: the address was changed.'; return render(); }
-    if (S.sw.feeHigh && !document.getElementById('feeok')?.checked) { S.err = 'Read the fee, then tick the box to accept it, or make a new sweep code with a lower fee.'; return render(); }
+    if (S.sw.feeHigh && !document.getElementById('feeok')?.checked) { S.err = 'Read the warning, then tick the box to accept it, or make a new sweep code.'; return render(); }
     if (S.sw.signedBy.length >= 2) { S.sw.hex = V.finalizeSweep(S.sw.psbt); S.sw.psbt = null; S.sw.step = 'done'; return render(); }
     S.sw.step = 'key';
     render();
@@ -1320,7 +1331,7 @@ app.addEventListener('input', (e) => {
 });
 app.addEventListener('change', (e) => {
   if (e.target.id === 'net') { S.net = e.target.value; render(); } // redraw: a screen may now be blocked, or must follow the new network
-  if (e.target.id === 'showown') { const o = document.getElementById('ownpass'); if (o) o.type = e.target.checked ? 'text' : 'password'; }
+  if (e.target.id === 'showown') { const o = document.getElementById('ownpass'); if (o) o.classList.toggle('secret', !e.target.checked); }
   if (e.target.id === 'diceonly' && S.c) { S.c.diceOnly = e.target.checked; render(); }
 });
 

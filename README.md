@@ -14,7 +14,7 @@ How it works and why: [SPEC.md](SPEC.md).
 ## Use it
 
 - **Page:** https://defenwycke.github.io/3keys/ (the offline page) and https://defenwycke.github.io/3keys/3keys-online.html (the online helper for sweeps).
-- **Computer or Android:** save the page, open the saved file on a device that will never go online again (or that you wipe afterwards), turn on airplane mode.
+- **Computer or Android:** download `3keys.html` itself (from the release, or the page's link), not "Save page": Chrome on Android saves pages in a format that does not run them. Open the saved file on a device that will never go online again (or that you wipe afterwards), turn on airplane mode.
 - **iPhone:** a saved page can't run on iPhone (the Files app only previews it). Open the address in Safari, then turn on airplane mode before you create keys. The page needs nothing more once loaded.
 - **Check the file:** compare it with `SHA256SUMS` in the **signed release** (below). The copy on the site comes from the same build as the page, so on its own it proves less. Build it yourself and you get the same hash.
 

@@ -92,7 +92,10 @@ export function walletFingerprint(map) {
 }
 
 // Two encodings of one key (e.g. a different parent fingerprint) are still the same key: compare the key itself.
-export const keyIdentity = (hd) => bytesToHex(hd.publicKey) + bytesToHex(hd.chainCode);
+// The public key alone: the same key under another chain code would let one card sign twice (one card spends).
+export const keyIdentity = (hd) => bytesToHex(hd.publicKey);
+// A card's key matches a wallet map entry: same public key and chain code, whatever the serialisation metadata.
+const sameAccount = (a, b) => bytesToHex(a.publicKey) === bytesToHex(b.publicKey) && bytesToHex(a.chainCode) === bytesToHex(b.chainCode);
 
 const MAP_RE = /^wsh\(sortedmulti\(2,(.+)\)\)#([a-z0-9]{8})$/;
 const KEY_RE = /^\[([0-9a-f]{8})\/48h\/(\d)h\/0h\/2h\]([1-9A-HJ-NP-Za-km-z]+)\/0\/\*$/;
@@ -233,7 +236,8 @@ export function rawTxid(hex) {
 
 // Raise the fee of a sweep that is stuck: same coins, same destination, same lock, higher fee.
 // The new fee pays the old fee plus at least 1 sat/vB more (BIP125 replacement rules).
-export function bumpSweepCode(text, feeRate) {
+// lockTime: the current height, if known. A lock that was set too far ahead (a lying server) is not carried over.
+export function bumpSweepCode(text, feeRate, lockTime) {
   const r = decodeSweepCode(text);
   const net = NETWORKS[r.network];
   const destLen = btc.OutScript.encode(btc.Address(net.btc).decode(r.destination)).length;
@@ -243,7 +247,8 @@ export function bumpSweepCode(text, feeRate) {
   if (fee < floor) fee = floor;
   const total = r.utxos.reduce((t, u) => t + u.amount, 0n);
   if (total - fee < 546n) throw new Error('balance too small for this fee');
-  return { code: encodeSweepCode({ ...r, fee }), oldFee: r.fee, fee, vsize };
+  const lock = Number.isInteger(lockTime) && lockTime > 0 && lockTime <= MAX_LOCK_HEIGHT ? lockTime : r.lockTime;
+  return { code: encodeSweepCode({ ...r, fee, lockTime: lock }), oldFee: r.fee, fee, vsize };
 }
 
 // Raise fee without the earlier sweep code: rebuild it from the signed sweep, the wallet map and the deposits'
@@ -263,6 +268,7 @@ export function sweepCodeFromSigned(signedHex, map, network, prevTxs) {
     if (!hex) throw new Error('missing an earlier transaction');
     const prev = btc.Transaction.fromRaw(hexToBytes(hex), { allowUnknownOutputs: true, allowUnknownInputs: true, disableScriptCheck: true, allowLegacyWitnessUtxo: true });
     if (prev.id !== txid) throw new Error('an earlier transaction does not match its id');
+    if (inp.index >= prev.outputsLength) throw new Error("an input points at nothing");
     const out = prev.getOutput(inp.index);
     const u = { txid, vout: inp.index, amount: out.amount, index: -1 };
     inputs.push(u);
@@ -359,7 +365,7 @@ export function describeSweep(psbt, network) {
 // Step 2 (offline): one key card signs every input it belongs to.
 export function signSweep(psbt, key, map, network) {
   const parsed = parseWalletMap(map, network);
-  if (!parsed.cosigners.some((c) => c.fingerprint === key.fingerprint && c.account.publicExtendedKey === key.xpub)) {
+  if (!parsed.cosigners.some((c) => c.fingerprint === key.fingerprint && sameAccount(c.account, key.account))) {
     throw new Error('this key (or its passphrase) does not belong to this vault');
   }
   describeSweep(psbt, network); // refuses anything that is not a single-output sweep
@@ -477,7 +483,7 @@ export function importPsbt(data, map, network) {
     for (const [pub, sig] of mine) {
       if (sig[sig.length - 1] !== btc.SigHash.ALL) throw new Error('this PSBT carries a signature that does not cover the whole transaction. Do not sign it.');
       let ok = false;
-      try { ok = secp256k1.verify(sig.subarray(0, -1), hash, pub, { prehash: false, format: 'der', lowS: false }); } catch {}
+      try { ok = secp256k1.verify(sig.subarray(0, -1), hash, pub, { prehash: false, format: 'der', lowS: true }); } catch {} // lowS: a high-S signature would not relay
       if (!ok) throw new Error('this PSBT carries a signature that does not check out. Start again from a fresh sweep code or PSBT.');
     }
     if (mine.length) fresh.updateInput(i, { partialSig: mine }, true);
@@ -488,6 +494,22 @@ export function importPsbt(data, map, network) {
   if (total < tx.getOutput(0).amount) throw new Error('this transaction pays out more than it spends');
   const destination = btc.Address(net.btc).encode(btc.OutScript.decode(destScript));
   return { psbt: fresh.toPSBT(), signedBy: (signedBy || []).sort(), toCard, destination };
+}
+
+// The output an earlier transaction pays at vout, as the offline signer will read it (the helper checks the
+// server's word against it).
+// The size of the script an address pays to, for fee-rate figures.
+export function destScriptLength(address, network) {
+  try { return btc.OutScript.encode(btc.Address(NETWORKS[network].btc).decode(address)).length; } catch { return 34; }
+}
+
+export function outputOf(hex, vout, network) {
+  const tx = btc.Transaction.fromRaw(hexToBytes(hex), { allowUnknownOutputs: true, allowUnknownInputs: true, disableScriptCheck: true, allowLegacyWitnessUtxo: true });
+  if (!(vout < tx.outputsLength)) return null;
+  const o = tx.getOutput(vout);
+  let address = null;
+  try { address = btc.Address(NETWORKS[network].btc).encode(btc.OutScript.decode(o.script)); } catch {}
+  return { amount: o.amount, address };
 }
 
 // Step 2b: once two keys have signed, produce the raw transaction to broadcast.
@@ -556,6 +578,12 @@ export function diceCheck(rolls) {
   let steps = 0;
   for (let i = 1; i < n; i++) if (Math.abs(r[i] - r[i - 1]) === 1) steps++;
   if (steps / (n - 1) > 0.5) problems.push('too many counting patterns like 1234 or 6543'); // fair dice: 10/36
+  // Repeating blocks (e.g. 142635 142635 …): for fair dice a roll matches the one p places back 1 time in 6.
+  for (let p = 2; p <= 12; p++) {
+    let same = 0;
+    for (let i = p; i < n; i++) if (r[i] === r[i - p]) same++;
+    if (same / (n - p) > 0.5) { problems.push(`the rolls repeat every ${p}`); break; }
+  }
   return { n, counts, ok: problems.length === 0, problems };
 }
 
@@ -624,7 +652,7 @@ export function parseSetupCode(text) {
 // Which cosigner of the wallet map is this key? 1-based position in the map, or 0.
 export function keyPosition(map, key, network) {
   const parsed = parseWalletMap(map, network);
-  const i = parsed.cosigners.findIndex((c) => c.fingerprint === key.fingerprint && c.account.publicExtendedKey === key.xpub);
+  const i = parsed.cosigners.findIndex((c) => c.fingerprint === key.fingerprint && sameAccount(c.account, key.account));
   return i + 1;
 }
 

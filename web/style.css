@@ -173,3 +173,5 @@ a.brand { color: var(--ink); text-decoration: none; }
 .mapqr .q { width: 1.2in; flex: none; text-align: center; }
 .mapqr .q svg { width: 100%; height: auto; }
 .mapqr p { font-size: 9.5pt; margin: 0; }
+/* Passphrase fields: hidden like a password, but not a password field, so no browser offers to save it. */
+.secret { -webkit-text-security: disc; text-security: disc; }
