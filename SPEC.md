@@ -77,7 +77,7 @@ All key handling happens in the **offline** single HTML file. Its CSP (`connect-
    Also refused: a deposit not paying its claimed receive card, a repeated field, a fee under 1 sat/vB, over 500 deposits.
    The helper picks deposits: by default every deposit worth more than the fee it adds (~106 vB each), at most the
    500 largest, so dust cannot jam a vault; the user can untick any (then the vault is not empty). **Combine**
-   sends the picked deposits to the vault's next unused receive card instead (cheap at low fee rates; the offline
+   (`card=<index>` in the sweep code; the signer checks it is its own map's card, or refuses) sends the picked deposits to the vault's next unused receive card instead (cheap at low fee rates; the offline
    page recognises its own card and says the vault stays open). A fee over 5% of the amount, or over 500 sat/vB,
    must be ticked as accepted. The destination's middle (characters 9–16) is hidden until typed or scanned from the
    user's own wallet. Animated QR parts carry the code's id (`3KP<i>/<n>/<id>:`) and the joined code is checked.

@@ -122,6 +122,12 @@ try {
   await offCombine.fill('#code', ccode);
   await offCombine.click('[data-act=readSweep]');
   check('offline page recognises combining into its own receive card #24', await offCombine.isVisible('text=receive card #24 of this same vault'));
+  await offCombine.click('.row [data-act=home]');
+  await offCombine.click('[data-act=startSweep]');
+  await offCombine.fill('#map', map);
+  await offCombine.fill('#code', ccode.replace(';card=23;', ';card=24;'));
+  await offCombine.click('[data-act=readSweep]');
+  check('a sweep code claiming the wrong card number is refused', await offCombine.isVisible('text=Do not sign it'));
   await offCombine.close();
 
   // ---- offline page: rebuild, review, sign with two cards

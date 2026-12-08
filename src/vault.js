@@ -201,11 +201,14 @@ export const MAX_SWEEP_INPUTS = 500; // ~53,000 vB: well inside the 100,000 vB s
 const HEX_RE = /^(?:[0-9a-f]{2})+$/;
 
 // utxos: [{ txid, vout, index }]; txs: { [txid]: rawHex } for every txid used.
-export function encodeSweepCode({ network, wallet, destination, fee, lockTime = 0, utxos, txs }) {
+// toCard (optional): when combining, the vault's own receive card (index) the destination is. The signer re-derives
+// it from its own wallet map, so a helper cannot pass a foreign address off as the vault's own card.
+export function encodeSweepCode({ network, wallet, destination, fee, lockTime = 0, utxos, txs, toCard }) {
   const ids = [...new Set(utxos.map((u) => u.txid))];
   for (const id of ids) if (!txs[id] || !HEX_RE.test(txs[id])) throw new Error('missing earlier transaction ' + id);
   const ins = utxos.map((u) => `${ids.indexOf(u.txid)}:${u.vout}:${u.index}`).join(',');
-  return `3KSWEEP2;net=${network};wallet=${wallet};to=${destination};fee=${BigInt(fee)};lock=${lockTime};in=${ins};tx=${ids.map((id) => txs[id]).join(',')}`;
+  const card = Number.isInteger(toCard) && toCard >= 0 ? `;card=${toCard}` : '';
+  return `3KSWEEP2;net=${network};wallet=${wallet};to=${destination}${card};fee=${BigInt(fee)};lock=${lockTime};in=${ins};tx=${ids.map((id) => txs[id]).join(',')}`;
 }
 
 // txid of a raw transaction (hex): what the deposit's txid must be.
@@ -266,7 +269,9 @@ export function decodeSweepCode(text) {
   if (utxos.length > MAX_SWEEP_INPUTS) throw new Error(`sweep code: more than ${MAX_SWEEP_INPUTS} deposits`);
   if (new Set(utxos.map((u) => u.txid + ':' + u.vout)).size !== utxos.length) throw new Error('sweep code: repeated input');
   btc.Address(NETWORKS[f.net].btc).decode(f.to); // throws on a bad or wrong-network address
-  return { network: f.net, wallet: f.wallet, destination: f.to, fee: BigInt(f.fee), lockTime, utxos, txs };
+  if (f.card !== undefined && !/^\d{1,10}$/.test(f.card)) throw new Error('sweep code: bad card number');
+  const toCard = f.card === undefined ? undefined : Number(f.card);
+  return { network: f.net, wallet: f.wallet, destination: f.to, fee: BigInt(f.fee), lockTime, utxos, txs, toCard };
 }
 
 // What the offline signer shows before signing: one destination, amount, fee.

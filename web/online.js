@@ -77,7 +77,8 @@ function prepare() {
       <label style="font-weight:400"><input type="radio" name="where" value="combine" ${S.where === 'combine' ? 'checked' : ''} style="width:auto"> Combine into one deposit on receive card #${f.nextFree + 1} of this vault. The vault stays open; one deposit is cheap to sweep later.</label>
       ${S.feeRate <= 3 ? `<p class="ok">Fees are low right now (${S.feeRate} sat/vB): a good time to combine many small deposits.</p>` : ''}
     </fieldset>
-    ${S.where === 'combine' ? `<p>Destination: <b>receive card #${f.nextFree + 1}</b> of this vault, <span class="mono addr">${esc(group4(f.nextFreeAddress))}</span>. Tick that card off: it is used now.</p>` : `
+    ${S.where === 'combine' ? `<p>Destination: <b>receive card #${f.nextFree + 1}</b> of this vault, <span class="mono addr">${esc(group4(f.nextFreeAddress))}</span>. Tick that card off: it is used now.</p>
+    ${f.nextFree >= S.batch * GAP ? `<p class="bad">Card #${f.nextFree + 1} is in batch ${Math.floor(f.nextFree / GAP) + 1}, which you have not printed. Print it first on the offline page (More receive cards, no keys needed): the offline page asks you to compare against that card.</p>` : ''}` : `
     <label for="dest">Your own wallet's address</label>
     <input id="dest" class="mono" value="${esc(S.dest)}" autocomplete="off" spellcheck="false">
     ${scanButton('dest')}`}
@@ -244,7 +245,11 @@ const ACT = {
     // The wallet map says which network it is for (coin 0 = real bitcoin, 1 = practice).
     const coin = /\/48h\/(\d)h\//.exec(S.map)?.[1];
     const want = coin === '0' ? 'mainnet' : coin === '1' && S.net === 'mainnet' ? 'testnet' : S.net;
-    if (want !== S.net) { if (S.server === SERVERS[S.net]) S.server = SERVERS[want]; S.net = want; }
+    if (want !== S.net) {
+      if (S.server !== SERVERS[S.net]) { S.err = `This wallet map is for ${NET_LABEL[want]}, but your own server is set for ${NET_LABEL[S.net]}. Choose ${NET_LABEL[want]} and that network's server.`; return render(); }
+      S.server = SERVERS[want];
+      S.net = want;
+    }
     try { V.parseWalletMap(S.map, S.net); } catch (e) { S.err = e.message; return render(); }
     S.busy = 'Looking up your receive cards…';
     S.found = null;
@@ -269,7 +274,7 @@ const ACT = {
     try {
       const built = V.buildSweep(S.map, S.net, use, dest, { feeRate: rate, lockTime: f.lockTime });
       const txs = Object.fromEntries(use.map((u) => [u.txid, f.txs[u.txid]]));
-      S.code = V.encodeSweepCode({ network: S.net, wallet: f.wallet, destination: dest, fee: built.fee, lockTime: f.lockTime, utxos: use, txs });
+      S.code = V.encodeSweepCode({ network: S.net, wallet: f.wallet, destination: dest, fee: built.fee, lockTime: f.lockTime, utxos: use, txs, toCard: S.where === 'combine' ? f.nextFree : undefined });
     } catch (e) { S.err = /address|Address|bech32|checksum|prefix/i.test(e.message) ? 'That address is not valid for ' + NET_LABEL[S.net] + '.' : e.message; }
     render();
   },

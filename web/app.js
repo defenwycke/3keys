@@ -63,7 +63,7 @@ function shell(body) {
 }
 
 // Once a wallet map or sweep is loaded, its network decides, and the picker goes away.
-const loaded = () => (S.screen === 'check' && !!(S.chk?.parsed || S.chk?.rebuild)) || (S.screen === 'sweep' && !!S.sw && S.sw.step !== 'load');
+const loaded = () => (S.screen === 'check' && !!(S.chk?.parsed || S.chk?.keys?.length)) || (S.screen === 'sweep' && !!S.sw && S.sw.step !== 'load');
 function followLoaded() {
   if (S.screen === 'check' && S.chk?.map) netFromMap(S.chk.map);
   if (S.screen === 'sweep' && S.sw?.map) netFromMap(S.sw.map);
@@ -333,7 +333,7 @@ const VIEWS = {
       ${done === 3 ? `<p class="ok">All three cards open this vault. Any two of them can sweep it.</p>
       <div class="row"><button data-act="printDoc" data-doc="receive">Print receive cards #1–20</button></div>
       <p class="muted">Write today's date next to "Cards checked on" on your map sheet.</p>` : done === 2 ? `<p class="ok">Two cards proven: enough to sweep. Check the third too: the receive cards print once all 3 pass.</p>` : ''}
-      ${done && done < 3 && (S.multi || S.made !== k.map) ? `<div class="panel">
+      ${done && done < 3 && S.multi && S.made === k.map ? `<div class="panel">
         <p><b>Each card on its own device?</b> Then check only this device's card here, and the others on their own devices, each against a printed wallet map card. Once every card has passed:</p>
         <label style="font-weight:400"><input type="checkbox" id="othersok" style="width:auto"> The other key cards passed Check on their own devices, against this same wallet fingerprint</label>
         <div class="row"><button class="ghost" data-act="othersChecked">Print receive cards #1–20</button></div>
@@ -404,7 +404,7 @@ const VIEWS = {
       </div>`;
     if (w.step === 'review') {
       return head + `<div class="panel">
-        <p>${w.selfCard ? `<b>Take your printed receive card #${w.selfCard}</b> and compare the start and the end above with it, character by character. For "your own wallet" below, read that card.` : '<b>Open your own wallet</b> (your hardware wallet or wallet app) and show the receive address you used. Compare the start and the end above with it, character by character.'}</p>
+        <p>${w.selfCard ? `<b>Take your printed receive card #${w.selfCard}</b> (not printed yet? Print its batch first with More receive cards: no keys needed) and compare the start and the end above with it, character by character. For "your own wallet" below, read that card.` : '<b>Open your own wallet</b> (your hardware wallet or wallet app) and show the receive address you used. Compare the start and the end above with it, character by character.'}</p>
         <label for="addrpart">The middle is hidden here: type characters 9 to 16 of the address, <b>read from your own wallet's screen</b></label>
         <input id="addrpart" class="mono" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="8 characters" style="max-width:16em">
         ${scanButton('addrpart')}
@@ -830,6 +830,9 @@ const ACT = {
       keys.push(k);
     }
     S.map = V.walletMap(keys);
+    S.made = S.map;
+    S.checked = null;
+    S.kitPrinted = false;
     S.born = vaultBorn();
     S.multi = true;
     S.cmb = null;
@@ -926,7 +929,7 @@ const ACT = {
       }
     }
     r.keys = [];
-    S.err = `These 3 cards and passphrases do not make wallet ${r.fp}. Check each card's words and passphrase (exactly as written in the letter), then enter all 3 again.`;
+    S.err = `These 3 cards and passphrases do not make wallet ${r.fp}. Check each card's words and passphrase (exactly as written in the letter), and that the network at the top is the vault's (${NET_LABEL[S.net]} now), then enter all 3 again.`;
     render();
   },
   othersChecked: () => {
@@ -992,9 +995,12 @@ const ACT = {
     }
     S.map = map;
     // Combining: the destination is one of this vault's own receive cards.
-    const upTo = Math.max(...req.utxos.map((u) => u.index)) + 41;
-    const own = V.addresses(map, S.net, 0, upTo).find((a) => a.address === info.destination.toLowerCase());
-    S.sw = { step: 'review', map, psbt: built.psbt, info, feeWarn, feeHigh, signedBy: [], selfCard: own ? own.index + 1 : 0 };
+    let selfCard = 0;
+    if (req.toCard !== undefined) {
+      if (V.addresses(map, S.net, req.toCard, 1)[0].address !== info.destination.toLowerCase()) throw new Error(`This sweep code says it combines into receive card #${req.toCard + 1}, but that is not this vault's card #${req.toCard + 1}. Do not sign it.`);
+      selfCard = req.toCard + 1;
+    }
+    S.sw = { step: 'review', map, psbt: built.psbt, info, feeWarn, feeHigh, signedBy: [], selfCard };
     render();
   },
   reviewOk: () => {

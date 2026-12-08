@@ -53,7 +53,7 @@ export function refreshPads(root = document) {
       ? `<p class="muted">${full ? (t === 'words' ? 'All 12 words entered.' : 'Passphrase entered.') : `Tap the letters of word ${words.length + 1}.`}</p>`
       : m.length <= 6
         ? m.map((w) => `<button type="button" data-wp="pick" data-w="${w}">${w}</button>`).join('')
-        : `<p class="muted">${m.length} words start with "${esc(prefix)}"</p>`;
+        : `${m.includes(prefix) ? `<button type="button" data-wp="pick" data-w="${prefix}">${prefix}</button>` : ''}<p class="muted">${m.length} words start with "${esc(prefix)}"</p>`; // a whole word that starts others (win → wind, wine…) can always be picked
     const next = new Set(m.length ? m.map((w) => w[prefix.length]) : wordlist.map((w) => w[0]));
     for (const b of pad.querySelectorAll('[data-wp=key]')) b.disabled = full || !next.has(b.dataset.c);
     pad.querySelector('[data-wp=back]').disabled = !prefix;

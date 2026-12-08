@@ -165,6 +165,10 @@ const zsugg = await page.$$eval('.wordpad [data-wp=pick]', (b) => b.map((x) => x
 await page.click('.wordpad [data-wp=key][data-c="b"]');
 check('suggestions while several words fit, entered once only one fits (z,e → zebra zero; b → zebra)', zsugg === 'zebra zero' && (await page.inputValue('#words')) === 'zebra', zsugg);
 await page.click('.wordpad [data-wp=undo]');
+await padType('can car win');
+check('words that start many others (can, car, win) can be entered', (await page.inputValue('#words')) === 'can car win');
+await page.fill('#words', '');
+await page.click('.wordpad [data-wp=tab][data-t=words]');
 await padType(cards[0].words);
 check('after 12 words the keyboard moves on to the passphrase', (await page.$eval('.wordpad', (p) => p.dataset.target)) === 'pass' && (await page.inputValue('#words')) === cards[0].words);
 await padType(cards[0].pass);
@@ -249,6 +253,7 @@ check('refill refuses receive cards for an unchecked vault made here', await pag
 await page.click('.row [data-act=home]');
 await page.click('[data-act=startCheck]');
 await page.click('[data-act=startRebuild]');
+check('rebuild: the network can still be chosen before the first card', await page.isVisible('#net'));
 await page.fill('#rfp', V.walletFingerprint(qmap));
 await page.click('[data-act=rebuildFp]');
 for (const n of [2, 0, 1]) { await page.fill('#words', quick[n]); await page.fill('#pass', ''); await page.click('[data-act=rebuildKey]'); }
