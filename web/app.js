@@ -679,6 +679,16 @@ function mapSheet(map) {
   </div>`;
 }
 
+// The 3 keys inside a wallet map, in order: Key 1, 2, 3.
+const mapKeys = (map) => [...map.matchAll(/\[([0-9a-f]{8})\/([^\]]+)\]([1-9A-HJ-NP-Za-km-z]+)\/0\/\*/g)].map((m) => ({ fp: m[1], path: m[2], xpub: m[3] }));
+// The wallet map printed key by key: each key on its own line, in its own colour and labelled, so it reads in black and white too.
+function mapColoured(map) {
+  const keys = mapKeys(map);
+  const [head] = map.split('[');
+  const tail = map.slice(map.lastIndexOf('/0/*') + 4);
+  return `<div class="map">${esc(head)}${keys.map((k, i) => `<div class="k k${i + 1}"><b>Key ${i + 1} ▸</b> [${k.fp}/${esc(k.path)}]<u>${esc(k.xpub)}</u>/0/*${i < 2 ? ',' : ''}</div>`).join('')}${esc(tail)}</div>`;
+}
+
 function guideSheet(map) {
   const fp = V.walletFingerprint(map);
   const coin = S.net === 'mainnet' ? 0 : 1;
@@ -695,13 +705,19 @@ function guideSheet(map) {
     </ol>
     <p>On one phone: open both pages in Safari or Chrome first, then turn on airplane mode for step 3 and off again for step 4, copying the codes between the two tabs. The online helper never asks for words.</p>
     <h3>Without 3keys (Sparrow Wallet)</h3>
-    <p><b>1. Watch the vault (online computer, no words).</b> File → Import Wallet → Output Descriptor, and scan or paste the wallet map below. Sparrow shows the receive addresses (they must match your receive cards) and the balance. Create a transaction that sends everything to your own wallet and save it unsigned (PSBT) to a USB stick.</p>
-    <p><b>2. Sign (a computer in airplane mode, reset afterwards).</b> New wallet → Multi Signature, 2 of 3, Native Segwit (P2WSH). For two keystores: New or Imported Software Wallet → Mnemonic Words (BIP39), the card's 12 words, and its passphrase <b>exactly as written in the letter</b> (3keys-made ones are lower case, joined by "-"), derivation m/48'/${coin}'/0'/2'. Third keystore: xPub / Watch Only, from the wallet map below. Load the PSBT, sign, save it.</p>
+    <p><b>1. Watch the vault (online computer, no words).</b> ${coin ? 'Tools → Restart In → Signet (practice coins). ' : ''}File → New Wallet → Multi Signature, 2 of 3, Native Segwit (P2WSH). Next to <b>Descriptor</b>, click the <b>camera button</b> and scan a wallet map card (or click Edit… and paste the wallet map below): all 3 keys fill in. Apply. The addresses must match your receive cards. Create a transaction that sends everything to your own wallet and save it unsigned (PSBT) to a USB stick.</p>
+    <p><b>Never scan the wallet map card into a single key's tpub box:</b> Sparrow then takes only the first key, Key 1, again. For one key at a time, use that key's own QR below.</p>
+    <p><b>2. Sign (a computer in airplane mode, reset afterwards).</b> New wallet → Multi Signature, 2 of 3, Native Segwit (P2WSH). For two keystores: New or Imported Software Wallet → Mnemonic Words (BIP39), the card's 12 words, and its passphrase <b>exactly as written in the letter</b> (3keys-made ones are lower case, joined by "-"), derivation m/48'/${coin}'/0'/2'. Third keystore: xPub / Watch Only, with that key's fingerprint and its own QR below. Load the PSBT, sign, save it.</p>
     <p><b>3. Send (back on the online computer).</b> Load the signed transaction in the watching wallet and Broadcast.</p>
     ${S.born?.date ? `<h3>When it was made</h3><p>${esc(bornText())}. A recovery wallet that asks for a start date (Bitcoin Core's rescan, for example) can start from a week before this.</p>` : ''}
     <h3>Wallet map (output descriptor)</h3>
-    <div class="map">${esc(map)}</div>
-    <p style="font-size:9pt">Each key: [fingerprint/48h/${coin}h/0h/2h]xpub. Key 1, 2 and 3 appear in that order.</p>
+    ${mapColoured(map)}
+    <p style="font-size:9pt">Each key: [fingerprint/48h/${coin}h/0h/2h]xpub, Key 1, 2 and 3 in that order. The part to copy into a tpub / xpub box is underlined.</p>
+    <h3>The keys one by one</h3>
+    <div class="keyqrs">${mapKeys(map).map((k, i) => `<div class="kq k${i + 1}">
+      <div class="q">${qr(k.xpub)}</div>
+      <div><b>Key ${i + 1}</b><br>Master fingerprint <b class="mono">${k.fp}</b><br>Derivation <span class="mono">m/48'/${coin}'/0'/2'</span><br><span class="muted">The QR holds this key's ${coin ? 'tpub' : 'xpub'} only: scan it into that key's box.</span></div>
+    </div>`).join('')}</div>
     ${NO_SUPPORT()}
   </div>`;
 }

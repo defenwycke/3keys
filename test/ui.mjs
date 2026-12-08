@@ -95,9 +95,14 @@ check('the passphrase letter prints in 2 copies', named.includes('copy 1 of 2') 
 check('receive cards are not printed before the check', !(await page.$('#print .rcard')) && await page.isDisabled('[data-act=printDoc][data-doc=receive]'));
 await page.click('[data-act=preview]');
 const svgs = await page.$$eval('#print svg:not(.plogo)', (s) => s.length);
-check('print preview: 3 wallet map card QRs, no key cards, no receive cards yet', svgs === 3 && !(await page.$('#print .kcard')), `${svgs} QR codes`);
-const guideMap = (await page.textContent('#print .map')).trim();
-check('recovery guide prints the same wallet map', guideMap === map);
+check('print preview: 3 wallet map card QRs + 3 key QRs in the guide, no key cards, no receive cards yet', svgs === 6 && !(await page.$('#print .kcard')), `${svgs} QR codes`);
+const guideMap = (await page.textContent('#print .map')).replace(/Key \d ▸/g, '').replace(/\s/g, '');
+check('recovery guide prints the same wallet map (key by key, labelled)', guideMap === map, guideMap.slice(0, 60));
+check('recovery guide: one QR per key, each scanning to that key only', await (async () => {
+  const xs = [...map.matchAll(/\]([1-9A-HJ-NP-Za-km-z]+)\/0\/\*/g)].map((m) => m[1]);
+  for (let i = 0; i < 3; i++) if ((await scan(`#print .kq.k${i + 1} svg`)) !== xs[i]) return false;
+  return true;
+})());
 
 // Scan printed QR codes back: rasterise the SVG in the page, decode in Node.
 async function scan(selector) {
@@ -268,7 +273,7 @@ const pwords = await page.$$eval('#print .kcard', (cs) => cs.map((c) => [...c.qu
 const pmap = V.walletMap(pwords.map((w) => V.keyFromMnemonic(w, '', 'regtest')));
 check('printed kit: 3 key cards with 12 valid words each, matching the wallet', pwords.length === 3 && pwords.every((w) => V.isValidMnemonic(w)) && V.walletFingerprint(pmap) === pfp);
 const psvg = await page.$$eval('#print svg:not(.plogo)', (x) => x.length);
-check('printed kit: wallet map QR on each key card, no separate map cards', psvg === 23 && !(await page.$('#print .mcard')), `${psvg} QR codes`);
+check('printed kit: wallet map QR on each key card (+20 receive, +3 key QRs in the guide), no separate map cards', psvg === 26 && !(await page.$('#print .mcard')), `${psvg} QR codes`);
 check('printed kit: key card QR scans to the wallet map', (await scan('#print .kcard svg:not(.plogo)')) === pmap);
 check('printed kit: receive cards print without a check (practice only)', (await page.$$eval('#print .rcard', (c) => c.length)) === 20);
 await page.click('[data-act=home]');
