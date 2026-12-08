@@ -37,18 +37,12 @@ await page.selectOption('#net', 'regtest');
 await page.click('[data-act=startCreate]');
 check('create starts with a choice: Quick, Extra safe, Printed practice kit', await page.isVisible('[data-act=mode][data-m=quick]') && await page.isVisible('[data-act=mode][data-m=safe]') && await page.isEnabled('[data-act=mode][data-m=printed]'));
 await page.click('[data-act=mode][data-m=safe]');
-check('create starts with blank key cards, before any words', await page.isVisible('text=Have 3 blank key cards in front of you') && !(await page.$('#rolls')));
-await page.click('[data-act=printDoc][data-doc=blank]');
-check('blank key cards: 3 cards, no QR, nothing secret', (await page.$$eval('#print .kcard', (c) => c.length)) === 3 && (await page.$$eval('#print svg:not(.plogo)', (s) => s.length)) === 0);
-check('extra safe: the blank passphrase letter prints with the blank key cards', (await page.textContent('#print')).includes('Passphrase letter · wallet __________'));
-check('printing does not leave the pages on screen', !(await page.isVisible('#print .kcard')));
-await page.click('[data-act=cardsReady]');
-check('online: the words step refuses to run, airplane mode first', await page.isVisible('text=Turn on airplane mode') && !(await page.$('#rolls')));
+check('online: the dice step refuses to run, airplane mode first', await page.isVisible('text=Turn on airplane mode') && !(await page.$('#rolls')));
 await page.context().setOffline(true); // airplane mode: the page carries on by itself
 await page.waitForSelector('#rolls');
 check('offline: the dice step appears by itself', await page.isVisible('#rolls'));
 
-const cards = [];
+// One device: make all 3 keys first (dice + passphrase), no words shown yet.
 for (let k = 0; k < 3; k++) {
   if (k === 0) {
     await page.fill('#rolls', '0 7 9');
@@ -61,16 +55,43 @@ for (let k = 0; k < 3; k++) {
     await page.fill('#rolls', '3164252615342661235164523416253416253461524361524361');
     check('dice check: fair-looking rolls pass', await page.isVisible('text=Looks like fair dice'));
     await page.click('#userolls');
+    check('the passphrase is chosen before any words are shown', await page.isVisible('.pass') && !(await page.$('.words')) && await page.isVisible('text=Nothing to write yet'));
   } else {
     await page.click('[data-act=skipRolls]');
   }
-  const words = (await page.$$eval('.words div', (ds) => ds.map((d) => d.lastChild.textContent))).join(' ');
-  await page.check('#wrote');
-  await page.click('[data-act=wroteWords]');
-  if (k === 0) check('no typing the words back while creating (the check is its own step)', !(await page.$('input[id^=w]')) && await page.isVisible('.pass'));
-  const pass = (await page.textContent('.pass')).trim();
   await page.click('[data-act=keepPass]');
-  if (k === 0) check('no retyping the passphrase: straight on to Key 2', await page.isVisible('text=Key 2 of 3'));
+  if (k === 0) check('straight on to Key 2', await page.isVisible('text=Make Key 2 of 3'));
+}
+check('all 3 keys made: the key cards print next, no words on screen yet', await page.isVisible('text=Your vault exists') && !(await page.$('.words')));
+await page.context().setOffline(false);
+await page.waitForTimeout(200);
+check('printing the key cards is allowed online (no words on screen)', await page.isVisible('text=Your vault exists'));
+await page.click('[data-act=printDoc][data-doc=keys]');
+const kq = await page.$$eval('#print .kcard', (cs) => cs.map((c) => ({ qr: !!c.querySelector('svg:not(.plogo)'), words: c.querySelectorAll('.lines b').length, text: c.textContent })));
+check('key cards: 3, each with the wallet map QR and 12 empty lines', kq.length === 3 && kq.every((c) => c.qr && c.words === 0 && c.text.includes('NOT THE KEY')));
+check('extra safe: the passphrase letter prints with the key cards, wallet filled in', /Passphrase letter · wallet [0-9A-F]{8} · copy 1 of 2/.test(await page.textContent('#print')));
+const keyCardQr = await scanFirst('#print .kcard svg:not(.plogo)');
+const keyIds = await page.$$eval('#print .kcard .foot', (fs) => fs.map((f) => /Key ID (\w{8})/.exec(f.textContent)?.[1]));
+check('printing does not leave the pages on screen', !(await page.isVisible('#print .kcard')));
+await page.click('[data-act=keysReady]');
+check('online: the words refuse to show, airplane mode first', await page.isVisible('text=Turn on airplane mode') && !(await page.$('.words')));
+await page.context().setOffline(true);
+await page.waitForSelector('.words');
+
+const cards = [];
+for (let k = 0; k < 3; k++) {
+  check(`key card ${k + 1}: the screen names its printed Key ID`, await page.isVisible(`text=Key ID ${keyIds[k]}`), keyIds[k]);
+  const words = (await page.$$eval('.words div', (ds) => ds.map((d) => d.lastChild.textContent))).join(' ');
+  const pass = (await page.textContent('.pass')).trim();
+  await page.check('#wrote');
+  if (k === 0) {
+    await page.click('[data-act=wroteWords]');
+    check('the passphrase must be written in the letter too', await page.isVisible('text=Tick the box once the passphrase is in both copies'));
+    await page.check('#wrote');
+    check('no typing the words back while creating (the check is its own step)', !(await page.$('input[id^=w]:not([type=checkbox]), textarea#words')));
+  }
+  await page.check('#wrotepass');
+  await page.click('[data-act=wroteWords]');
   cards.push({ words, pass });
 }
 check('created 3 keys with valid words', cards.every((c) => V.isValidMnemonic(c.words)));
@@ -82,7 +103,9 @@ const map = V.walletMap(cards.map((c) => V.keyFromMnemonic(c.words, c.pass, 'reg
 check('wallet fingerprint matches the cards', fpShown === V.walletFingerprint(map), fpShown);
 
 await page.click('[data-act=goPrint]');
-check('print page offers blank key cards again', await page.isVisible('[data-act=printDoc][data-doc=blank]'));
+check('key card QR scans to the wallet map', keyCardQr === map);
+check('key cards carry the Key IDs of the wallet map, in order', JSON.stringify(keyIds) === JSON.stringify(V.parseWalletMap(map, 'regtest').cosigners.map((c) => c.fingerprint.toString(16).padStart(8, '0'))));
+check('print page offers spare key cards with the QR', await page.isVisible('[data-act=printDoc][data-doc=keycards]') && !(await page.$('[data-act=printDoc][data-doc=mapcards]')));
 await page.fill('#vname', 'Vault <A>');
 await page.click('[data-act=printDoc][data-doc=all]');
 const named = await page.textContent('#print');
@@ -100,7 +123,7 @@ await page.click('[data-act=printDoc][data-doc=all]');
 check('receive cards are not printed before the check', !(await page.$('#print .rcard')) && await page.isDisabled('[data-act=printDoc][data-doc=receive]'));
 await page.click('[data-act=preview]');
 const svgs = await page.$$eval('#print svg:not(.plogo)', (s) => s.length);
-check('print preview: 3 wallet map card QRs + 3 key QRs in the guide, no key cards, no receive cards yet', svgs === 6 && !(await page.$('#print .kcard')), `${svgs} QR codes`);
+check('print preview: no wallet map cards (the key cards carry the map), 3 key QRs in the guide, no receive cards yet', svgs === 3 && !(await page.$('#print .kcard')) && !(await page.$('#print .mcard')), `${svgs} QR codes`);
 const guideMap = (await page.textContent('#print .map')).replace(/Key \d ▸/g, '').replace(/\s/g, '');
 check('recovery guide prints the same wallet map (key by key, labelled)', guideMap === map, guideMap.slice(0, 60));
 check('recovery guide: one QR per key, each scanning to that key only', await (async () => {
@@ -110,6 +133,7 @@ check('recovery guide: one QR per key, each scanning to that key only', await (a
 })());
 
 // Scan printed QR codes back: rasterise the SVG in the page, decode in Node.
+async function scanFirst(selector) { return scan(selector); }
 async function scan(selector) {
   const img = await page.$eval(selector, async (svg) => {
     const s = new XMLSerializer().serializeToString(svg);
@@ -126,7 +150,6 @@ async function scan(selector) {
   });
   return decodeQR({ width: img.width, height: img.height, data: new Uint8Array(img.data) });
 }
-check('wallet map card QR scans to the wallet map', (await scan('#print .mcard svg:not(.plogo)')) === map);
 
 await page.click('[data-act=startCheck]');
 check('check starts with an empty wallet map: it must come from the paper', (await page.inputValue('#map')) === '');
@@ -196,13 +219,17 @@ check('receive card #1 QR scans to address #1', rq.toLowerCase() === V.addresses
 await page.click('[data-act=home]');
 await page.click('[data-act=startCreate]');
 await page.click('[data-act=mode][data-m=safe]');
-await page.click('[data-act=cardsReady]');
 await page.check('#diceonly');
 check('dice only: no "device randomness only" shortcut', !(await page.isVisible('[data-act=skipRolls]')));
-const diceRolls = ['31642526153426612351645234162534162534615243615243', '66666123451234512345123451234512345123451234512345662'];
-for (let k = 0; k < 2; k++) {
+const diceRolls = ['31642526153426612351645234162534162534615243615243', '66666123451234512345123451234512345123451234512345662', '12345612345612345612345612345612345612345612345612'];
+for (let k = 0; k < 3; k++) {
   await page.fill('#rolls', diceRolls[k]);
   await page.click('#userolls');
+  await page.click('[data-act=keepPass]');
+  if (k === 0) check('dice only carries on to the next key', await page.isChecked('#diceonly'));
+}
+await page.click('[data-act=keysReady]');
+for (let k = 0; k < 2; k++) {
   const w = (await page.$$eval('.words div', (ds) => ds.map((d) => d.lastChild.textContent))).join(' ');
   if (k === 0) {
     await page.setViewportSize({ width: 375, height: 800 });
@@ -213,9 +240,8 @@ for (let k = 0; k < 2; k++) {
   check(`dice only key ${k + 1}: words = SHA-256 of the rolls`, w === V.diceOnlyMnemonic(diceRolls[k]), w.split(' ').slice(0, 3).join(' ') + ' …');
   check(`dice only key ${k + 1}: shows how to check elsewhere`, await page.isVisible('#dicecheck'));
   await page.check('#wrote');
+  await page.check('#wrotepass');
   await page.click('[data-act=wroteWords]');
-  await page.click('[data-act=keepPass]');
-  if (k === 0) check('dice only carries on to the next key', await page.isChecked('#diceonly'));
 }
 
 // ---- Quick: this device picks the words; no dice, no passphrases.
@@ -223,13 +249,14 @@ await page.reload(); // mid-create (Key 3 of the dice-only vault): start over
 await page.selectOption('#net', 'regtest');
 await page.click('[data-act=startCreate]');
 await page.click('[data-act=mode][data-m=quick]');
-await page.click('[data-act=printDoc][data-doc=blank]');
-check('quick: blank key cards say "No passphrase"', (await page.textContent('#print .kcard')).includes('No passphrase'));
-await page.click('[data-act=cardsReady]');
-check('quick: no dice step, words straight away', !(await page.$('#rolls')) && await page.isVisible('.words'));
+check('quick: no dice, no passphrases: straight to printing the key cards', await page.isVisible('text=Your vault exists') && !(await page.$('#rolls')));
+await page.click('[data-act=printDoc][data-doc=keys]');
+check('quick: key cards say "No passphrase", and no letter prints', (await page.textContent('#print .kcard')).includes('No passphrase') && !(await page.textContent('#print')).includes('Passphrase letter'));
+await page.click('[data-act=keysReady]');
 const quick = [];
 for (let k = 0; k < 3; k++) {
   quick.push((await page.$$eval('.words div', (ds) => ds.map((d) => d.lastChild.textContent))).join(' '));
+  if (k === 0) check('quick: no passphrase to write', !(await page.$('.pass')) && !(await page.$('#wrotepass')));
   await page.check('#wrote');
   await page.click('[data-act=wroteWords]');
 }
