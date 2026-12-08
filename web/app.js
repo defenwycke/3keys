@@ -4,7 +4,7 @@ import * as V from '../src/vault.js';
 import encodeQR from 'qr';
 import { scanButton } from './scan.js';
 import { wordPad, refreshPads } from './wordpad.js';
-import { logo } from './logo.js';
+import { logo, wordmark } from './logo.js';
 import { qrBlock } from './qrpass.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 
@@ -67,7 +67,7 @@ function shell(body) {
   return `
   ${__CHANNEL__ === 'next' ? '<div class="devbuild"><b>Development build, not a signed release.</b> For testing only, never for real bitcoin. The signed release is at defenwycke.github.io/3keys/</div>' : ''}
   <div class="bar">
-    <a href="#" class="brand" data-act="home" aria-label="3keys home">${logo()}3KEYS <span class="ver">v${__VERSION__}</span></a>
+    <a href="#" class="brand" data-act="home" aria-label="3keys home">${wordmark()} <span class="ver">v${__VERSION__}</span></a>
     <span class="status ${online ? 'on' : 'off'}">${online ? 'ONLINE: turn on airplane mode' : 'OFFLINE'}</span>
   </div>
   <div class="strip"><span><b>Experimental, not yet reviewed:</b> practice coins only, no real bitcoin yet.</span>
@@ -758,7 +758,7 @@ function startSheet(map) {
   const step = (n, title, body = '', extra = '') => `<div class="st"><span class="badge">${n}</span><div><b>${title}</b>${body ? `<p>${body}</p>` : ''}${extra}</div></div>`;
   const lanes = [1, 2, 3].map((n) => `<div class="lane k${n}"><span class="kchip">KEY ${n}</span><span class="arrow">→</span><span class="place">Place ${n}: ____________________________</span></div>`).join('');
   return `<div class="sheet doc start">
-    <div class="starthead"><span>${logo('plogo')}3KEYS${fp ? ` · wallet ${fp}` : ''}</span><span class="netw">${netWord()}</span></div>
+    <div class="starthead"><span>${wordmark('plogo')}${fp ? ` · wallet ${fp}` : ''}</span><span class="netw">${netWord()}</span></div>
     <h1>Start here</h1>
     <p class="lead">Your vault is <b>3 key cards</b>. <b>Any 2</b> of them open it. Follow the numbers 1 to 6 in order. Every paper in this kit says which number it belongs to, and each key has its own colour.</p>
     <div class="steps">

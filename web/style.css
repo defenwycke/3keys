@@ -237,3 +237,4 @@ h1 .kchip { display: inline-block; width: auto; font-size: 0.6em; vertical-align
 .doc .map .k { border-left: 5px solid var(--kc); padding-left: 5pt; }
 .kchip { text-align: center; }
 h2 .kchip { display: inline-block; width: auto; padding: 0 8px; font-size: 0.9em; }
+.b3 { color: #f7931a; }
