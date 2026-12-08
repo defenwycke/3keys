@@ -27,13 +27,16 @@ export const NETWORKS = {
 
 // Mix the machine's CSPRNG with the user's dice rolls (a string of 1-6).
 // Either source alone is enough for 128 bits; mixing means a broken one is rescued by the other.
-export function mixedEntropy(diceRolls = '', machine = randomBytes(16)) {
+// extra: bonus bytes (tap timing, motion sensors), never counted on. tag: keeps keys made from the same rolls apart.
+// With neither, the result is exactly as in v0.1.0.
+export function mixedEntropy(diceRolls = '', machine = randomBytes(16), extra = new Uint8Array(0), tag = '') {
   if (!/^[1-6]*$/.test(diceRolls)) throw new Error('dice rolls must be digits 1-6');
-  return sha256(concatBytes(machine, utf8ToBytes('3keys/dice/v1:' + diceRolls))).slice(0, 16);
+  const tail = extra.length || tag ? concatBytes(utf8ToBytes('|' + tag + '|'), extra) : new Uint8Array(0);
+  return sha256(concatBytes(machine, utf8ToBytes('3keys/dice/v1:' + diceRolls), tail)).slice(0, 16);
 }
 
-export function newMnemonic(diceRolls = '', machine) {
-  return entropyToMnemonic(mixedEntropy(diceRolls, machine), wordlist);
+export function newMnemonic(diceRolls = '', machine, extra, tag) {
+  return entropyToMnemonic(mixedEntropy(diceRolls, machine, extra, tag), wordlist);
 }
 
 // Dice only: the words come from the rolls alone, so another tool can check them.

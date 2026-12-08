@@ -21,9 +21,10 @@ if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then echo "$TAG alread
 node build.mjs >/dev/null
 ( cd dist && sha256sum 3keys.html 3keys-online.html > SHA256SUMS )
 
-# The signature must cover exactly what people download from the site.
-if ! curl -fsS https://defenwycke.github.io/3keys/SHA256SUMS | diff -q - dist/SHA256SUMS >/dev/null; then
-  echo "Live SHA256SUMS differs from this build. Wait for the Pages deploy of this commit, then retry."
+# Reproducibility: GitHub built this same commit on its own machine. Its release-form hashes (published at
+# /next/RELEASE-SHA256SUMS) must equal this build's. Once released, the site root serves exactly these files.
+if ! curl -fsS https://defenwycke.github.io/3keys/next/RELEASE-SHA256SUMS | diff -q - dist/SHA256SUMS >/dev/null; then
+  echo "GitHub's build of this commit differs from this one. Wait for the Pages deploy of this commit, then retry."
   exit 1
 fi
 

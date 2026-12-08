@@ -1,12 +1,15 @@
 name: Build and publish the pages
+# The site root serves only the latest SIGNED release: its files are taken from the GitHub release and checked
+# against SHA256SUMS and its signature (key in defenwycke.asc) before they go live.
+# Work in progress on main goes to /next/, built with a banner saying it is not a signed release.
 on:
   push:
     branches: [main]
+  release:
+    types: [published]
   workflow_dispatch:
 permissions:
   contents: read
-  pages: write
-  id-token: write
 concurrency:
   group: pages
   cancel-in-progress: true
@@ -15,26 +18,48 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: main
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
       - run: npm ci
       - name: Dice and BIP39 checks
         run: node test/dice.mjs
-      - name: Build
-        run: node build.mjs
+      - name: Build main (release form, for the maintainer's reproducibility check, and the /next/ form)
+        run: |
+          node build.mjs
+          THREEKEYS_CHANNEL=next node build.mjs
+      - name: Take the latest signed release and check it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir rel
+          gh release download --repo "$GITHUB_REPOSITORY" --dir rel \
+            --pattern 3keys.html --pattern 3keys-online.html --pattern SHA256SUMS --pattern SHA256SUMS.asc
+          gpg --batch --import defenwycke.asc
+          gpg --batch --verify rel/SHA256SUMS.asc rel/SHA256SUMS
+          (cd rel && sha256sum -c SHA256SUMS)
       - name: Assemble the site
         run: |
-          mkdir site
-          cp dist/3keys.html site/index.html
-          cp dist/3keys.html dist/3keys-online.html site/
-          (cd site && sha256sum 3keys.html 3keys-online.html > SHA256SUMS && cat SHA256SUMS)
+          mkdir -p site/next
+          cp rel/3keys.html rel/3keys-online.html rel/SHA256SUMS rel/SHA256SUMS.asc site/
+          cp rel/3keys.html site/index.html
+          cp dist-next/3keys.html dist-next/3keys-online.html site/next/
+          cp dist-next/3keys.html site/next/index.html
+          (cd site/next && sha256sum 3keys.html 3keys-online.html > SHA256SUMS)
+          (cd dist && sha256sum 3keys.html 3keys-online.html) > site/next/RELEASE-SHA256SUMS
+          echo "root (signed release):"; cat site/SHA256SUMS
+          echo "main, release form:"; cat site/next/RELEASE-SHA256SUMS
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
           path: site
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

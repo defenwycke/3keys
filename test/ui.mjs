@@ -277,6 +277,8 @@ await page.waitForTimeout(200);
 await page.click('[data-act=mode][data-m=quick]');
 check('quick: the keys are not made while online', await page.isVisible('text=Turn on airplane mode') && !(await page.isVisible('text=Your vault exists')));
 await page.context().setOffline(true);
+check('quick: rolls first, the keys are not made before 50 rolls', await page.isDisabled('[data-act=makeQuick]'));
+await page.fill('#rolls', '31642526153426612351645234162534162534615243615243');
 await page.click('[data-act=makeQuick]');
 check('quick: no dice, no passphrases: straight to printing the key cards', await page.isVisible('text=Your vault exists') && !(await page.$('#rolls')));
 await page.click('[data-act=printDoc][data-doc=keys]');

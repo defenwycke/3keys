@@ -6,6 +6,7 @@ import { scanButton } from './scan.js';
 import { wordPad, refreshPads } from './wordpad.js';
 import { logo } from './logo.js';
 import { qrBlock } from './qrpass.js';
+import { sha256 } from '@noble/hashes/sha2.js';
 
 const NET_LABEL = { mainnet: 'Bitcoin', testnet: 'Testnet / Signet (practice)', regtest: 'Regtest (developers)' };
 const MIN_ROLLS = 50; // 50 rolls of a d6 ~ 129 bits
@@ -64,6 +65,7 @@ const NET_SCREENS = ['home', 'check', 'refill', 'sweep', 'multi', 'combine', 'ab
 function shell(body) {
   const online = navigator.onLine;
   return `
+  ${__CHANNEL__ === 'next' ? '<div class="devbuild"><b>Development build, not a signed release.</b> For testing only, never for real bitcoin. The signed release is at defenwycke.github.io/3keys/</div>' : ''}
   <div class="bar">
     <a href="#" class="brand" data-act="home" aria-label="3keys home">${logo()}3KEYS <span class="ver">v${__VERSION__}</span></a>
     <span class="status ${online ? 'on' : 'off'}">${online ? 'ONLINE: turn on airplane mode' : 'OFFLINE'}</span>
@@ -538,7 +540,7 @@ const CREATE = {
     return `
     <h1>How do you want to make your vault?</h1>
     <div class="menu">
-      <button data-act="mode" data-m="quick">Quick<small>This device picks the words. No dice, no passphrases: nothing to remember. You copy 12 words onto each card. Any 2 cards can spend, so keep them in 3 different places.</small></button>
+      <button data-act="mode" data-m="quick">Quick<small>Roll a die 50 times, once for the whole vault (about a minute). No passphrases: nothing to remember. You copy 12 words onto each card. Any 2 cards can spend, so keep them in 3 different places.</small></button>
       <button class="ghost" data-act="mode" data-m="safe">Extra safe<small>Roll dice for each key and add a passphrase to each card. A thief needs 2 cards and their passphrases.</small></button>
       <button class="ghost" data-act="mode" data-m="printed" ${real ? 'disabled' : ''}>Printed practice kit<small>Everything made and printed for you, words included, to learn how it works. ${real ? 'Practice coins only: choose Testnet / Signet on the home screen.' : 'Practice coins only.'}</small></button>
     </div>
@@ -561,9 +563,15 @@ const CREATE = {
     </div>`;
   },
   quick: () => `
-    <h2>Make the 3 keys</h2>
-    <p>This device is offline: it can now pick the words for all 3 keys. Nothing shows yet. Next you print the 3 key cards, then write each key's 12 words onto its card.</p>
-    <div class="row"><button data-act="makeQuick">Make the 3 keys</button></div>`,
+    <h2>Roll a die ${MIN_ROLLS} times</h2>
+    <p>Once, for the whole vault: about a minute. Your rolls are mixed with this device's randomness into all 3 keys, so a fault in this device's randomness cannot give the keys away. Nothing to remember: no passphrases. Nothing shows yet: next you print the 3 key cards, then write each key's words onto its card.</p>
+    <label for="rolls">Rolls <span class="muted" id="rollcount">0 / ${MIN_ROLLS}</span></label>
+    <div class="dice">${[1, 2, 3, 4, 5, 6].map((v) => `<button class="ghost" data-act="roll" data-v="${v}" aria-label="Rolled ${v}">${v}</button>`).join('')}</div>
+    <div class="undo"><button class="ghost" data-act="unroll">Undo last roll</button></div>
+    <textarea id="rolls" class="mono nosel" inputmode="numeric" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-describedby="rollnote">${esc(S.c.draft || '')}</textarea>
+    <p class="muted" id="rollnote" aria-live="polite">Tap the number you rolled, or type it. Only 1 to 6 count.</p>
+    <div id="dicebars" aria-live="polite"></div>
+    <div class="row"><button data-act="makeQuick" id="userolls" disabled>Make the 3 keys</button></div>`,
   dice: () => `
     <h2>Roll a die at least ${MIN_ROLLS} times</h2>
     <label style="font-weight:400"><input type="checkbox" id="diceonly" style="width:auto" ${S.c.diceOnly ? 'checked' : ''}> <b>Dice only</b>: the words come from my rolls alone, so I can check them on another device</label>
@@ -616,7 +624,7 @@ const CREATE = {
 
 };
 
-// quick: this device picks the words, no dice, no passphrase.
+// quick: one set of 50 rolls mixed into all 3 keys, no passphrase.
 function newKeyState(k, keys, diceOnly = false, single = false, quick = false, sec = []) {
   // Nothing secret is made here: this can run online. The passphrase is made at its own step, which runs offline.
   return { k, keys, diceOnly, single, quick, sec, step: quick ? 'words' : 'dice', words: null, rolls: null, pass: quick ? '' : null, own: false };
@@ -1044,7 +1052,13 @@ const ACT = {
   },
   makeQuick: () => {
     if (blocked()) return render();
-    while (S.c.keys.length < 3) { S.c.words = V.newMnemonic(''); S.c.pass = ''; addKey(); }
+    const rolls = val('rolls').replace(/[^1-6]/g, '');
+    if (rolls.length < MIN_ROLLS) return;
+    const extra = noiseDigest();
+    // One set of rolls for all 3 keys, each key kept apart by its own tag and its own fresh device randomness.
+    for (let k = 0; S.c.keys.length < 3 && k < 3; k++) { S.c.words = V.newMnemonic(rolls, undefined, extra, `quick/${k}`); S.c.pass = ''; addKey(); }
+    if (S.c.keys.length < 3) { S.err = 'Something went wrong making the keys. Start again.'; return render(); }
+    S.c.draft = '';
     nextKey();
   },
   noPrinter: () => { S.c.noPrinter = true; S.keysWithMap = false; render(); },
@@ -1062,7 +1076,7 @@ const ACT = {
       S.c.words = V.diceOnlyMnemonic(rolls);
       S.c.rolls = rolls;
     } else {
-      S.c.words = V.newMnemonic(rolls);
+      S.c.words = V.newMnemonic(rolls, undefined, noiseDigest(), `key/${S.c.k}`);
     }
     S.c.step = S.c.single ? 'words' : 'pass';
     render();
@@ -1305,6 +1319,25 @@ app.addEventListener('click', (e) => {
 });
 
 // A die only shows 1 to 6: anything else is removed as it is typed, and the page says so.
+// Bonus randomness from the device itself: when and where each roll is tapped or typed, and on phones that allow it
+// without asking (Android), the motion sensors. Mixed in, never counted on: the dice are the guarantee.
+let noise = [];
+const addNoise = (...v) => { if (noise.length < 20000) noise.push(performance.now(), ...v); };
+function noiseDigest() {
+  const d = sha256(new Uint8Array(new Float64Array(noise.length ? noise : [performance.now()]).buffer));
+  noise = [];
+  return d;
+}
+if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission !== 'function') {
+  window.addEventListener('devicemotion', (e) => {
+    if (!S.c || !['dice', 'quick'].includes(S.c.step)) return;
+    const a = e.accelerationIncludingGravity || {}, r = e.rotationRate || {};
+    addNoise(a.x ?? 0, a.y ?? 0, a.z ?? 0, r.alpha ?? 0, r.beta ?? 0, r.gamma ?? 0);
+  });
+}
+app.addEventListener('pointerdown', (e) => { if (S.c && ['dice', 'quick'].includes(S.c.step)) addNoise(e.clientX, e.clientY, e.pressure, e.width); });
+app.addEventListener('keydown', (e) => { if (e.target.id === 'rolls') addNoise(e.keyCode); });
+
 function updateRolls() {
   const box = document.getElementById('rolls');
   const bad = [...new Set(box.value.replace(/[1-6\s]/g, ''))];

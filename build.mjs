@@ -6,13 +6,16 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
+// THREEKEYS_CHANNEL=next: the development build served at /3keys/next/, with a banner saying it is not a signed release.
+const CHANNEL = process.env.THREEKEYS_CHANNEL === 'next' ? 'next' : '';
+const OUT = CHANNEL ? 'dist-next' : 'dist';
 
 const PAGES = [
-  { entry: 'web/app.js', out: 'dist/3keys.html', title: '3keys', connect: "'none'" },
-  { entry: 'web/online.js', out: 'dist/3keys-online.html', title: '3keys · online helper',
+  { entry: 'web/app.js', out: `${OUT}/3keys.html`, title: '3keys', connect: "'none'" },
+  { entry: 'web/online.js', out: `${OUT}/3keys-online.html`, title: '3keys · online helper',
     connect: 'https: http://127.0.0.1:* http://localhost:*' },
 ];
-mkdirSync('dist', { recursive: true });
+mkdirSync(OUT, { recursive: true });
 for (const page of PAGES) {
 const out = await build({
   entryPoints: [page.entry],
@@ -23,7 +26,7 @@ const out = await build({
   minify: false,
   legalComments: 'inline',
   write: false,
-  define: { __VERSION__: JSON.stringify(pkg.version) },
+  define: { __VERSION__: JSON.stringify(pkg.version), __CHANNEL__: JSON.stringify(CHANNEL) },
 });
 let js = out.outputFiles[0].text;
 if (/<\/script/i.test(js)) throw new Error('bundle contains </script');

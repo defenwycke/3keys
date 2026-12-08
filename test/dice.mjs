@@ -240,5 +240,17 @@ check('sweep size: P2PKH destination counted at 34 bytes (25-byte script)', V.sw
   check('dice check: repeating blocks are flagged', V.diceCheck('142635'.repeat(9)).ok === false && V.diceCheck('615243'.repeat(9) + '1').ok === false);
 }
 
+// Quick: one set of rolls, 3 different keys; a broken device RNG (constant output) still gives 3 different keys,
+// and the rolls alone then decide them; v0.1.0 mixing is unchanged without extra or tag.
+{
+  const rolls = '31642526153426612351645234162534162534615243615243';
+  const zero = new Uint8Array(16);
+  const ks = [0, 1, 2].map((k) => V.newMnemonic(rolls, zero, new Uint8Array(32), `quick/${k}`));
+  check('quick: a dead device RNG still gives 3 different keys from one set of rolls', new Set(ks).size === 3);
+  const other = V.newMnemonic('31642526153426612351645234162534162534615243615244', zero, new Uint8Array(32), 'quick/0');
+  check('quick: with a dead device RNG, one roll changed gives another key', other !== ks[0]);
+  check('mixing without extra or tag is unchanged from v0.1.0', V.newMnemonic(rolls, zero) === V.newMnemonic(rolls, zero, new Uint8Array(0), ''));
+}
+
 console.log(failures ? `\n${failures} FAILED` : '\nALL PASSED');
 process.exit(failures ? 1 : 0);

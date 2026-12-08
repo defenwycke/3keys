@@ -175,3 +175,5 @@ a.brand { color: var(--ink); text-decoration: none; }
 .mapqr p { font-size: 9.5pt; margin: 0; }
 /* Passphrase fields: hidden like a password, but not a password field, so no browser offers to save it. */
 .secret { -webkit-text-security: disc; text-security: disc; }
+/* /3keys/next/ only: a development build is never mistaken for a signed release. */
+.devbuild { background: #b91c1c; color: #fff; padding: 8px 12px; font-size: 14px; }
