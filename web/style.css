@@ -167,3 +167,4 @@ a.brand { color: var(--ink); text-decoration: none; }
 .qlab { margin-top: 3px; text-align: center; font-size: 7pt; font-weight: 700; letter-spacing: .08em; color: #1c1917; }
 .mcard .qlab { font-size: 9pt; }
 .mcard .q { width: 2.3in; }
+.qsub { margin-top: 1px; text-align: center; font-size: 7.5pt; color: #44403c; }

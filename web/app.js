@@ -632,7 +632,7 @@ function keySheets({ words = null, passphrase = true, map = null } = {}) {
       <div class="body">
         <div class="lines">${[...Array(12).keys()].map((i) => `<div>${String(i + 1).padStart(2, '0')}${words ? `&nbsp;&nbsp;<b style="color:#1c1917;font-size:11pt">${esc(words[n - 1].split(' ')[i])}</b>` : ''}</div>`).join('')}</div>
         ${map
-          ? `<div class="qr">${code}<div class="qlab">WALLET MAP · NOT FOR PAYING IN</div></div>`
+          ? `<div class="qr">${code}<div class="qlab">WALLET MAP · NOT THE KEY</div><div class="qsub">The key is the 12 words.<br>Never pay to this QR.</div></div>`
           : `<div class="qr side"><div class="bigkey">KEY ${n}<small>of 3</small></div><div class="fill">Vault ${S.name ? `<b>${esc(S.name)}</b>` : '____________'}</div><div class="fill">Key ID ____________</div><div class="note">Keep the <b>wallet map card</b> for Key ${n} with this card.</div></div>`}
       </div>
       <div class="foot">
