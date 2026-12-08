@@ -18,6 +18,20 @@ How it works and why: [SPEC.md](SPEC.md).
 - **iPhone:** a saved page can't run on iPhone (the Files app only previews it). Open the address in Safari, then turn on airplane mode before you create keys. The page needs nothing more once loaded.
 - **Check the file:** the site publishes `SHA256SUMS`. Build it yourself (below) and you get the same hash.
 
+## Check a release
+
+Every release lists the SHA-256 of both pages in `SHA256SUMS`, signed with my key (`SHA256SUMS.asc`).
+
+```
+gpg --import defenwycke.asc
+gpg --verify SHA256SUMS.asc SHA256SUMS     # must say: Good signature from "defenwycke"
+sha256sum -c SHA256SUMS                    # both pages: OK
+```
+
+Key fingerprint: `777F E81F 8CC0 77FD 3D08  055E 852C 2B31 90F5 B928`. Check it against the copy in this repository and on my GitHub profile, not only the one inside the release.
+
+You can also rebuild the pages yourself (below) and compare: the build is reproducible, so the hashes match.
+
 ## Build and test
 
 ```
