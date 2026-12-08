@@ -84,5 +84,36 @@ check('dice check waits for 30 rolls before judging', V.diceCheck('111111').ok =
   check('generated passphrases are 6 words', pp.split('-').length === 6 && pp.split('-').every((w) => V.wordlist.includes(w)), pp);
 }
 
+// Own passphrases are used exactly as typed; generated ones open however they are typed.
+{
+  const w = [V.newMnemonic(''), V.newMnemonic(''), V.newMnemonic('')];
+  const own = 'Ocean Apple Tiger River Moon Sun';
+  const gen = V.newPassphrase();
+  const keys = [V.keyFromMnemonic(w[0], own, 'testnet'), V.keyFromMnemonic(w[1], gen, 'testnet'), V.keyFromMnemonic(w[2], '', 'testnet')];
+  const map = V.walletMap(keys.map((k) => ({ fingerprint: k.fingerprint, origin: k.origin, xpub: k.xpub })));
+  check('own passphrase with capitals opens its card exactly as typed', V.findCardKey(map, w[0], own, 'testnet')?.pos === 1);
+  check('a generated passphrase opens typed with spaces and capitals', V.findCardKey(map, w[1], gen.toUpperCase().replace(/-/g, ' '), 'testnet')?.pos === 2);
+  check('a wrong passphrase opens nothing', V.findCardKey(map, w[1], 'nope', 'testnet') === null);
+}
+// Sweep size follows the destination's real output script.
+check('sweep size: P2PKH destination counted at 34 bytes (25-byte script)', V.sweepVsize(1, 25) === 151 && V.sweepVsize(1, true) === 160 && V.sweepVsize(1, false) === 148);
+// Animated QR parts carry the code's id: parts of two codes never mix, and the whole is checked.
+{
+  const { qrParts, partCollector } = await import('../web/qrpass.js');
+  const a = qrParts('A'.repeat(2500)), b = qrParts('B'.repeat(2500));
+  const col = partCollector();
+  col(a[0]); col(b[1]); col(a[1]);
+  const r = col(a[2]);
+  check('animated QR: a part of another code restarts collection instead of mixing', !r?.done);
+  const col2 = partCollector();
+  let out;
+  for (const p of a) out = col2(p);
+  check('animated QR: all parts of one code join back to it', out?.done === 'A'.repeat(2500));
+  const col3 = partCollector();
+  col3(a[0]); col3(a[1]);
+  const bad = a[2].replace(/A$/, 'X');
+  check('animated QR: a misread part fails the checksum', !col3(bad)?.done);
+}
+
 console.log(failures ? `\n${failures} FAILED` : '\nALL PASSED');
 process.exit(failures ? 1 : 0);

@@ -138,9 +138,13 @@ export function addresses(map, network, from, count) {
 // ---------- sweep ----------
 
 // vbytes for a 2-of-3 P2WSH input (~104.5, rounded up for 73-byte signatures) and a single output; conservative.
-export function sweepVsize(nInputs, destIsP2wsh = true) {
-  return Math.ceil(10.5 + 106 * nInputs + (destIsP2wsh ? 43 : 31));
+// dest: the destination's output script length (34 P2WSH/P2TR, 25 P2PKH, 23 P2SH, 22 P2WPKH); true/false = 34/22.
+export function sweepVsize(nInputs, dest = 34) {
+  const len = dest === true ? 34 : dest === false ? 22 : dest;
+  return Math.ceil(10.5 + 106 * nInputs + 9 + len);
 }
+// What one more deposit adds to a sweep (vbytes).
+export const INPUT_VBYTES = 106;
 
 // Every input signals replace-by-fee (BIP125), so a stuck sweep can be re-signed with a higher fee.
 // Only holders of 2 key cards can make a replacement, so RBF gives no one else a way in.
@@ -177,8 +181,8 @@ export function buildSweep(map, network, utxos, destination, { feeRate, fee: fix
   const destScript = btc.OutScript.encode(btc.Address(net.btc).decode(destination));
   const fee = fixedFee !== undefined
     ? BigInt(fixedFee)
-    : BigInt(Math.ceil(sweepVsize(utxos.length, destScript.length === 34) * feeRate));
-  if (fee < BigInt(sweepVsize(utxos.length, destScript.length === 34))) throw new Error('fee below 1 sat/vB: nodes would not relay this sweep');
+    : BigInt(Math.ceil(sweepVsize(utxos.length, destScript.length) * feeRate));
+  if (fee < BigInt(sweepVsize(utxos.length, destScript.length))) throw new Error('fee below 1 sat/vB: nodes would not relay this sweep');
   if (total - fee < 546n) throw new Error('balance too small to sweep at this fee rate');
   tx.addOutputAddress(destination, total - fee, net.btc);
   return { psbt: tx.toPSBT(), total, fee, amount: total - fee, lockTime };
@@ -215,7 +219,7 @@ export function bumpSweepCode(text, feeRate) {
   const r = decodeSweepCode(text);
   const net = NETWORKS[r.network];
   const destLen = btc.OutScript.encode(btc.Address(net.btc).decode(r.destination)).length;
-  const vsize = sweepVsize(r.utxos.length, destLen === 34);
+  const vsize = sweepVsize(r.utxos.length, destLen);
   let fee = BigInt(Math.ceil(vsize * feeRate));
   const floor = r.fee + BigInt(vsize);
   if (fee < floor) fee = floor;
@@ -447,12 +451,26 @@ export function keyPosition(map, key, network) {
   return i + 1;
 }
 
-// A passphrase made of BIP39 words (as 3keys generates them) is accepted however it is typed: spaces or dashes,
-// any case. Anything else is used exactly as typed, since passphrases are case-sensitive.
+// A passphrase made of BIP39 words (as 3keys generates them) in its generated form: lower case, joined by '-'.
+// Anything else is returned exactly as typed, since passphrases are case-sensitive.
 export function normalizePassphrase(p) {
   const w = String(p).trim().toLowerCase().split(/[\s-]+/).filter(Boolean);
   if (w.length >= 4 && w.every((x) => wordlist.includes(x))) return w.join('-');
   return String(p);
+}
+// The forms to try when a card is entered: first exactly as typed (own passphrases are stored exactly), then the
+// generated form, so "Apple River ..." typed for a generated "apple-river-..." still opens the vault.
+export function passphraseCandidates(p) {
+  return [...new Set([String(p), normalizePassphrase(p)])];
+}
+// The key a card opens, trying each form of its passphrase; null if none opens this wallet map.
+export function findCardKey(map, words, pass, network) {
+  for (const c of passphraseCandidates(pass)) {
+    const key = keyFromMnemonic(words, c, network);
+    const pos = keyPosition(map, key, network);
+    if (pos) return { key, pos, pass: c };
+  }
+  return null;
 }
 
 export function normalizeWords(text) {

@@ -23,7 +23,7 @@ const btcAmt = (sats) => (Number(sats) / 1e8).toFixed(8);
 function render() {
   app.innerHTML = `
   <div class="bar"><a href="#" class="brand" data-act="restart" aria-label="Online helper start">${logo()}3KEYS · ONLINE HELPER <span class="ver">v${__VERSION__}</span></a><span class="status on">NEVER TYPE KEY WORDS HERE</span></div>
-  <div class="strip"><span><b>Experimental, not yet reviewed:</b> practice coins only, no real bitcoin yet.</span></div>
+  <div class="strip"><span>${S.net === 'mainnet' ? '<b>REAL BITCOIN.</b> Experimental, not yet reviewed: do not put real bitcoin in a 3keys vault yet.' : '<b>Practice coins.</b> Experimental, not yet reviewed.'}</span></div>
   <p class="muted">This page only reads the public blockchain. Your key cards are used in the offline page, never here.</p>
   <div class="row"><button class="${S.tab === 'prepare' ? '' : 'ghost'}" data-act="tab" data-tab="prepare">1 · Prepare sweep</button>
   <span class="tab2" title="Signing happens on the offline page, with 2 key cards">2 · Sign offline</span>
@@ -68,16 +68,32 @@ function prepare() {
   ${f ? `<div class="panel">
     <h2>${f.utxos.length} deposit${f.utxos.length === 1 ? '' : 's'} · ${btcAmt(f.total)} BTC</h2>
     <p class="muted">Wallet <b class="mono">${f.wallet}</b> · checked receive cards #1–${f.scanned}</p>
-    <table>${f.utxos.map((u) => `<tr><td>Card #${u.index + 1}</td><td class="mono">${btcAmt(u.amount)} BTC</td><td class="muted">${u.confirmed ? 'confirmed' : 'unconfirmed'}</td></tr>`).join('')}</table>
     ${f.utxos.length ? `
-    <label for="dest">Send everything to (your own wallet's address)</label>
+    <p class="muted">Each deposit adds about ${V.INPUT_VBYTES} vB to the sweep: at ${S.feeRate} sat/vB that is ${btcAmt(Math.ceil(V.INPUT_VBYTES * S.feeRate))} BTC each. Untick a deposit to leave it in the vault for later; deposits worth less than that are left out already.</p>
+    <table>${f.utxos.map((u, i) => `<tr><td><input type="checkbox" class="pick" data-i="${i}" ${u.use ? 'checked' : ''} style="width:auto" aria-label="Sweep card #${u.index + 1}"></td><td>Card #${u.index + 1}</td><td class="mono">${btcAmt(u.amount)} BTC</td><td class="muted">${u.confirmed ? 'confirmed' : 'unconfirmed'}${Number(u.amount) <= V.INPUT_VBYTES * S.feeRate ? ' · costs more than it is worth' : ''}</td></tr>`).join('')}</table>
+    <p id="picked"><b>${picked().length} of ${f.utxos.length}</b> deposits, ${btcAmt(picked().reduce((t, u) => t + u.amount, 0n))} BTC. ${picked().length < f.utxos.length ? 'The rest stay in the vault: it is <b>not</b> empty afterwards, so keep all key cards.' : ''}</p>
+    <fieldset class="panel"><legend>Where to</legend>
+      <label style="font-weight:400"><input type="radio" name="where" value="out" ${S.where !== 'combine' ? 'checked' : ''} style="width:auto"> Sweep out to my own wallet</label>
+      <label style="font-weight:400"><input type="radio" name="where" value="combine" ${S.where === 'combine' ? 'checked' : ''} style="width:auto"> Combine into one deposit on receive card #${f.nextFree + 1} of this vault. The vault stays open; one deposit is cheap to sweep later.</label>
+      ${S.feeRate <= 3 ? `<p class="ok">Fees are low right now (${S.feeRate} sat/vB): a good time to combine many small deposits.</p>` : ''}
+    </fieldset>
+    ${S.where === 'combine' ? `<p>Destination: <b>receive card #${f.nextFree + 1}</b> of this vault, <span class="mono addr">${esc(group4(f.nextFreeAddress))}</span>. Tick that card off: it is used now.</p>` : `
+    <label for="dest">Your own wallet's address</label>
     <input id="dest" class="mono" value="${esc(S.dest)}" autocomplete="off" spellcheck="false">
-    ${scanButton('dest')}
+    ${scanButton('dest')}`}
     <label for="fee">Fee rate (sat/vB)</label>
     <input id="fee" type="number" min="1" step="0.1" value="${S.feeRate ?? ''}">
-    <p class="muted">Estimated size ${V.sweepVsize(f.utxos.length)} vB.</p>
+    <p class="muted">Estimated size ${V.sweepVsize(picked().length)} vB.</p>
     <div class="row"><button data-act="make">Make sweep code</button></div>` : '<p>Nothing to sweep yet.</p>'}
   </div>` : ''}`;
+}
+
+const picked = () => (S.found ? S.found.utxos.filter((u) => u.use) : []);
+// By default sweep every deposit worth more than what it adds to the fee, at most the largest MAX_SWEEP_INPUTS.
+function defaultPicks(f, rate) {
+  const worth = f.utxos.filter((u) => Number(u.amount) > V.INPUT_VBYTES * rate).sort((a, b) => (b.amount > a.amount ? 1 : -1));
+  const keep = new Set(worth.slice(0, V.MAX_SWEEP_INPUTS));
+  for (const u of f.utxos) u.use = keep.has(u);
 }
 
 function broadcast() {
@@ -112,6 +128,12 @@ function bump() {
     <textarea id="bumpcode" class="mono" readonly style="min-height:120px">${esc(b.code)}</textarea>
     <div class="row"><button data-act="copy" data-src="bumpcode">Copy</button><button class="ghost" data-act="download" data-src="bumpcode" data-name="sweep-code-raised-fee.txt">Save as file</button></div>
   </div>` : ''}`;
+}
+
+// Keep what was typed when the page is drawn again.
+function keepFields() {
+  if (document.getElementById('dest')) S.dest = val('dest').trim();
+  if (Number(val('fee')) >= 1) S.feeRate = Number(val('fee'));
 }
 
 function readServer() {
@@ -160,6 +182,7 @@ async function findDeposits() {
   const utxos = [];
   let from = 0;
   let emptyRun = 0;
+  let lastUsed = -1;
   for (;;) {
     const addrs = V.addresses(map, S.net, from, GAP);
     let done = 0;
@@ -170,6 +193,7 @@ async function findDeposits() {
       const list = used ? await getJSON(`/address/${a.address}/utxo`) : [];
       return { a, used, list };
     }));
+    for (const s of stats) if (s.used) lastUsed = Math.max(lastUsed, s.a.index);
     for (const s of stats) for (const u of s.list) {
       // The server is not trusted: only well-formed ids and numbers get any further.
       if (!/^[0-9a-f]{64}$/.test(u.txid) || !Number.isInteger(u.vout) || u.vout < 0 || !Number.isSafeInteger(u.value) || u.value < 0) throw new Error('the server sent a malformed deposit');
@@ -195,7 +219,8 @@ async function findDeposits() {
   let feeRate = null;
   try {
     const est = await getJSON('/fee-estimates');
-    feeRate = Math.max(1, Math.ceil((est['6'] ?? est['3'] ?? est['1'] ?? 2) * 10) / 10);
+    const e = Number(est['6'] ?? est['3'] ?? est['1'] ?? 2);
+    feeRate = Number.isFinite(e) && e > 0 && e < 2000 ? Math.max(1, Math.ceil(e * 10) / 10) : 2; // the server is not trusted
   } catch { feeRate = 2; }
   // Anti-fee-sniping: lock the sweep to the current height, as Bitcoin Core does.
   let lockTime = 0;
@@ -204,16 +229,22 @@ async function findDeposits() {
     const h = Number((await r.text()).trim());
     if (r.ok && Number.isInteger(h) && h > 0 && h <= V.MAX_LOCK_HEIGHT) lockTime = h;
   } catch { /* no lock: still valid, just without the anti-sniping hint */ }
-  return { utxos, txs, total: utxos.reduce((t, u) => t + u.amount, 0n), wallet: V.walletFingerprint(map), scanned: from, feeRate, lockTime };
+  const nextFree = lastUsed + 1; // combining goes to the first card after the last one ever used
+  const nextFreeAddress = V.addresses(map, S.net, nextFree, 1)[0].address;
+  return { utxos, txs, total: utxos.reduce((t, u) => t + u.amount, 0n), wallet: V.walletFingerprint(map), scanned: from, feeRate, lockTime, nextFree, nextFreeAddress };
 }
 
 const ACT = {
   tab: (el) => { S.tab = el.dataset.tab; render(); },
-  restart: () => { S.code = ''; S.found = null; S.tab = 'prepare'; S.txid = ''; render(); },
+  restart: () => { S.code = ''; S.found = null; S.tab = 'prepare'; S.txid = ''; S.where = ''; render(); },
   find: async () => {
     readServer();
     S.map = val('map').trim();
     S.batch = Math.max(1, Number(val('batch')) || 1);
+    // The wallet map says which network it is for (coin 0 = real bitcoin, 1 = practice).
+    const coin = /\/48h\/(\d)h\//.exec(S.map)?.[1];
+    const want = coin === '0' ? 'mainnet' : coin === '1' && S.net === 'mainnet' ? 'testnet' : S.net;
+    if (want !== S.net) { if (S.server === SERVERS[S.net]) S.server = SERVERS[want]; S.net = want; }
     try { V.parseWalletMap(S.map, S.net); } catch (e) { S.err = e.message; return render(); }
     S.busy = 'Looking up your receive cards…';
     S.found = null;
@@ -221,19 +252,24 @@ const ACT = {
     try {
       S.found = await findDeposits();
       S.feeRate = S.found.feeRate;
+      defaultPicks(S.found, S.feeRate);
     } catch (e) { S.err = 'Could not reach the server: ' + e.message; }
     S.busy = '';
     render();
   },
   make: () => {
     const f = S.found;
-    S.dest = val('dest').trim();
+    if (S.where !== 'combine') S.dest = val('dest').trim();
+    const dest = S.where === 'combine' ? f.nextFreeAddress : S.dest;
     const rate = Number(val('fee'));
     if (!(rate >= 1)) { S.err = 'Fee rate must be at least 1 sat/vB.'; return render(); }
     S.feeRate = rate;
+    const use = picked();
+    if (!use.length) { S.err = 'Tick at least one deposit.'; return render(); }
     try {
-      const built = V.buildSweep(S.map, S.net, f.utxos, S.dest, { feeRate: rate, lockTime: f.lockTime });
-      S.code = V.encodeSweepCode({ network: S.net, wallet: f.wallet, destination: S.dest, fee: built.fee, lockTime: f.lockTime, utxos: f.utxos, txs: f.txs });
+      const built = V.buildSweep(S.map, S.net, use, dest, { feeRate: rate, lockTime: f.lockTime });
+      const txs = Object.fromEntries(use.map((u) => [u.txid, f.txs[u.txid]]));
+      S.code = V.encodeSweepCode({ network: S.net, wallet: f.wallet, destination: dest, fee: built.fee, lockTime: f.lockTime, utxos: use, txs });
     } catch (e) { S.err = /address|Address|bech32|checksum|prefix/i.test(e.message) ? 'That address is not valid for ' + NET_LABEL[S.net] + '.' : e.message; }
     render();
   },
@@ -266,6 +302,7 @@ const ACT = {
       const r = await fetch(S.server + '/tx', { method: 'POST', body: hex });
       const text = await r.text();
       if (!r.ok) throw new Error(text);
+      if (text.trim() !== V.rawTxid(hex)) throw new Error('the server answered with an id that is not this transaction\'s. Check your own wallet before trusting it.');
       S.txid = text.trim();
     } catch (e) { S.err = 'Broadcast failed: ' + e.message; }
     S.busy = '';
@@ -279,6 +316,8 @@ app.addEventListener('click', (e) => {
   Promise.resolve().then(() => ACT[el.dataset.act](el)).catch((err) => { S.err = err.message; S.busy = ''; render(); });
 });
 app.addEventListener('change', (e) => {
+  if (e.target.classList.contains('pick') && S.found) { S.found.utxos[Number(e.target.dataset.i)].use = e.target.checked; keepFields(); render(); }
+  if (e.target.name === 'where') { keepFields(); S.where = e.target.value; render(); }
   if (e.target.id === 'net') { S.map = val('map') || S.map; S.net = e.target.value; S.server = SERVERS[S.net]; S.found = null; render(); }
 });
 

@@ -122,6 +122,14 @@ await page.click('[data-act=startCheck]');
 check('check starts with an empty wallet map: it must come from the paper', (await page.inputValue('#map')) === '');
 await page.fill('#map', map);
 await page.click('[data-act=loadMap]');
+check('a typed wallet map needs the fingerprint from the printed card', await page.isVisible('text=also type the wallet fingerprint'));
+await page.fill('#map', map);
+await page.fill('#mapfp', '00000000');
+await page.click('[data-act=loadMap]');
+check('a wrong fingerprint is refused', await page.isVisible('text=does not match the fingerprint you typed'));
+await page.fill('#map', map);
+await page.fill('#mapfp', V.walletFingerprint(map).toLowerCase());
+await page.click('[data-act=loadMap]');
 await page.fill('#words', cards[1].words);
 await page.fill('#pass', 'wrong passphrase');
 await page.click('[data-act=checkKey]');
@@ -220,11 +228,28 @@ await page.click('[data-act=printDoc][data-doc=all]');
 check('quick: kit has no passphrase letter', !(await page.textContent('#print')).includes('Passphrase letter'));
 await page.click('[data-act=startCheck]');
 await page.fill('#map', qmap);
+await page.fill('#mapfp', V.walletFingerprint(qmap));
 await page.click('[data-act=loadMap]');
 await page.fill('#words', quick[2]);
 await page.fill('#pass', '');
 await page.click('[data-act=checkKey]');
 check('quick: a card checks out with the passphrase left empty', await page.isVisible('text=This is Key 3 of 3'));
+await page.click('.row [data-act=home]');
+await page.click('[data-act=startRefill]');
+await page.fill('#map', qmap);
+await page.selectOption('#batch', '2');
+await page.click('[data-act=printRefill]');
+check('refill refuses receive cards for an unchecked vault made here', await page.isVisible('text=have not passed Check yet') && !(await page.$('#print .rcard')));
+// Rebuild the wallet map from all 3 cards, entered out of order.
+await page.click('.row [data-act=home]');
+await page.click('[data-act=startCheck]');
+await page.click('[data-act=startRebuild]');
+await page.fill('#rfp', V.walletFingerprint(qmap));
+await page.click('[data-act=rebuildFp]');
+for (const n of [2, 0, 1]) { await page.fill('#words', quick[n]); await page.fill('#pass', ''); await page.click('[data-act=rebuildKey]'); }
+check('rebuild: 3 cards in any order rebuild the wallet map', await page.isVisible('text=Wallet map rebuilt'));
+await page.click('[data-act=goPrint]');
+check('rebuild: receive cards unlocked (all 3 cards were needed)', await page.isEnabled('[data-act=printDoc][data-doc=receive]'));
 
 // ---- Printed practice kit: everything made and printed, words and wallet map QR on each key card.
 await page.click('[data-act=home]');
@@ -307,6 +332,7 @@ const mapQrs = await comb.$$eval('#print .q svg', (s) => s.length);
 check('the kit prints wallet map cards, not key cards', !(await comb.$('#print .kcard')) && (await comb.isVisible('text=Keep with Key card 3')), `${mapQrs} QR codes`);
 await comb.click('[data-act=startCheck]');
 await comb.fill('#map', map3);
+await comb.fill('#mapfp', V.walletFingerprint(map3));
 await comb.click('[data-act=loadMap]');
 for (const n of [1, 2, 3]) {
   await comb.fill('#words', multi[n - 1].words);

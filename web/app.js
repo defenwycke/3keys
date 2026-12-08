@@ -56,30 +56,43 @@ function shell(body) {
     <span class="status ${online ? 'on' : 'off'}">${online ? 'ONLINE: turn on airplane mode' : 'OFFLINE'}</span>
   </div>
   <div class="strip"><span><b>Experimental, not yet reviewed:</b> practice coins only, no real bitcoin yet.</span>
-  ${NET_SCREENS.includes(S.screen) ? `<span class="netpick"><label for="net">Network</label><select id="net">${Object.keys(NET_LABEL).map((n) => `<option value="${n}" ${n === S.net ? 'selected' : ''}>${esc(NET_LABEL[n])}</option>`).join('')}</select></span>` : `<span>${esc(NET_LABEL[S.net])}</span>`}</div>
+  ${NET_SCREENS.includes(S.screen) && !loaded() ? `<span class="netpick"><label for="net">Network</label><select id="net">${Object.keys(NET_LABEL).map((n) => `<option value="${n}" ${n === S.net ? 'selected' : ''}>${esc(NET_LABEL[n])}</option>`).join('')}</select></span>` : `<span>${esc(NET_LABEL[S.net])}</span>`}</div>
   ${S.err ? `<div class="panel warn"><span class="bad">${esc(S.err)}</span></div>` : ''}
   ${body}
   <p class="muted vfoot">3keys v${__VERSION__}. Check this file against SHA256SUMS at github.com/defenwycke/3keys before you trust it.</p>`;
+}
+
+// Once a wallet map or sweep is loaded, its network decides, and the picker goes away.
+const loaded = () => (S.screen === 'check' && !!(S.chk?.parsed || S.chk?.rebuild)) || (S.screen === 'sweep' && !!S.sw && S.sw.step !== 'load');
+function followLoaded() {
+  if (S.screen === 'check' && S.chk?.map) netFromMap(S.chk.map);
+  if (S.screen === 'sweep' && S.sw?.map) netFromMap(S.sw.map);
 }
 
 // Screens that show or take key words. A page cannot stop every way out (a call connection, a jump to another
 // page), only airplane mode can, so these refuse to run online. Practice coins may override, to try it out.
 function keyScreen() {
   if (S.screen === 'create') return !!S.c && ['dice', 'words', 'pass'].includes(S.c.step);
-  if (S.screen === 'check') return !!S.chk?.parsed && S.chk.verified.length < 3;
+  if (S.screen === 'check') return (!!S.chk?.parsed && S.chk.verified.length < 3) || (!!S.chk?.rebuild && !!S.chk.fp && S.chk.keys.length < 3);
   if (S.screen === 'sweep') return S.sw?.step === 'key';
   return false;
 }
-const blocked = () => keyScreen() && navigator.onLine && !(S.allowOnline && S.net !== 'mainnet');
+// The override holds for one network only, and is cleared on Home.
+const blocked = () => keyScreen() && navigator.onLine && S.allowOnline !== S.net;
 const BLOCK = () => `
   <h1>Turn on airplane mode</h1>
   <div class="panel warn">
     <p>The next step shows or uses key words, and this device is online. A web page cannot shut every way out, only airplane mode can. Turn on airplane mode, and turn off Wi-Fi and Bluetooth: this page carries on by itself.</p>
-    ${S.net !== 'mainnet' ? '<p class="muted">Only trying it out with practice coins? <a href="#" data-act="allowOnline">I understand the risk: continue online</a></p>' : ''}
+    ${S.net !== 'mainnet' ? '<p class="muted">Only trying it out with practice coins? <a href="#" data-act="allowOnline">I understand the risk: continue online</a></p>'
+      : `<details class="muted"><summary>My device is in airplane mode, but this still says online</summary>
+        <p>Some computers report "online" while a VPN or a virtual network adapter is switched on, even with Wi-Fi off. Unplug the network cable and switch off Wi-Fi and Bluetooth first. If it still shows this screen, type <b>my device is offline</b> to continue.</p>
+        <input id="offlineok" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="row"><button class="ghost" data-act="allowOnline">Continue</button></div>
+      </details>`}
     <div class="row"><button class="ghost" data-act="home">Back</button></div>
   </div>`;
 
 function render() {
+  followLoaded();
   const view = blocked() ? BLOCK : VIEWS[S.screen] || VIEWS.home;
   app.innerHTML = shell(view());
   S.err = '';
@@ -95,9 +108,11 @@ function render() {
     if (pad && k.passWrong) pad.dataset.target = 'pass';
   }
   refreshPads(app);
+  if (document.getElementById('rolls')?.value) updateRolls();
 }
 
 function go(screen) {
+  if (screen !== S.screen) closePrint(); // a preview never stays behind on another screen
   S.screen = screen;
   window.scrollTo(0, 0);
   render();
@@ -294,6 +309,7 @@ const VIEWS = {
 
   check: () => {
     const k = S.chk;
+    if (k.rebuild) return REBUILD();
     if (!k.parsed) {
       return `<h1>Check my cards</h1>
       <div class="panel">
@@ -301,7 +317,10 @@ const VIEWS = {
         <textarea id="map" class="mono" placeholder="wsh(sortedmulti(2,…))#…" autofocus></textarea>
         ${scanButton('map')}
         <p class="muted">Scan the QR code on one of your <b>printed</b> wallet map cards. Reading it from paper proves the map you will rely on is printed and correct: with 2 key cards but no wallet map, a vault cannot be opened.</p>
+        <label for="mapfp">No camera? Paste or type the wallet map from the recovery guide, then type the wallet fingerprint printed on the card</label>
+        <input id="mapfp" class="mono" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" placeholder="8 characters" style="max-width:14em">
         <div class="row"><button data-act="loadMap">Load</button><button class="ghost" data-act="home">Back</button></div>
+        <p class="muted">Lost every wallet map card? <a href="#" data-act="startRebuild">Rebuild the wallet map from all 3 key cards</a>.</p>
       </div>`;
     }
     const addrs = V.addresses(k.map, S.net, 0, 20);
@@ -314,6 +333,11 @@ const VIEWS = {
       ${done === 3 ? `<p class="ok">All three cards open this vault. Any two of them can sweep it.</p>
       <div class="row"><button data-act="printDoc" data-doc="receive">Print receive cards #1–20</button></div>
       <p class="muted">Write today's date next to "Cards checked on" on your map sheet.</p>` : done === 2 ? `<p class="ok">Two cards proven: enough to sweep. Check the third too: the receive cards print once all 3 pass.</p>` : ''}
+      ${done && done < 3 && (S.multi || S.made !== k.map) ? `<div class="panel">
+        <p><b>Each card on its own device?</b> Then check only this device's card here, and the others on their own devices, each against a printed wallet map card. Once every card has passed:</p>
+        <label style="font-weight:400"><input type="checkbox" id="othersok" style="width:auto"> The other key cards passed Check on their own devices, against this same wallet fingerprint</label>
+        <div class="row"><button class="ghost" data-act="othersChecked">Print receive cards #1–20</button></div>
+      </div>` : ''}
     </div>
     ${done < 3 ? `<div class="panel">
       <h2>Check a key card</h2>
@@ -357,7 +381,7 @@ const VIEWS = {
         <textarea id="map" class="mono" placeholder="wsh(sortedmulti(2,…))#…">${esc(S.map || '')}</textarea>
         ${scanButton('map')}
         <label for="code">Sweep code</label>
-        <textarea id="code" class="mono" placeholder="3KSWEEP1;…"></textarea>
+        <textarea id="code" class="mono" placeholder="3KSWEEP2;…"></textarea>
         ${scanButton('code')}
         <label for="codefile" style="font-weight:400">or open the sweep code file</label>
         <input id="codefile" type="file" accept=".txt,text/plain">
@@ -368,7 +392,8 @@ const VIEWS = {
     const head = `<h1>Sweep</h1>
       <div class="panel ${w.step === 'review' ? 'warn' : ''}">
         <p>Everything in wallet <b class="mono">${V.walletFingerprint(w.map)}</b> goes to:</p>
-        <p class="mono" style="font-size:20px;word-break:break-all">${esc(group4(i.destination))}</p>
+        ${w.selfCard ? `<p class="ok"><b>Combining:</b> this is receive card #${w.selfCard} of this same vault. The vault stays open, holding one deposit.</p>` : ''}
+        <p class="mono" style="font-size:20px;word-break:break-all">${w.step === 'review' ? `${esc(group4(i.destination.slice(0, 8)))} <span class="muted">·· ·· ·· ··</span> ${esc(group4(i.destination.slice(16)))}` : esc(group4(i.destination))}</p>
         <table>
           <tr><td>From</td><td>${i.inputs} deposit${i.inputs === 1 ? '' : 's'}, ${btc(i.total)} BTC</td></tr>
           <tr><td>Fee</td><td>${btc(i.fee)} BTC (${(Number(i.fee) / V.sweepVsize(i.inputs)).toFixed(1)} sat/vB)</td></tr>
@@ -379,10 +404,12 @@ const VIEWS = {
       </div>`;
     if (w.step === 'review') {
       return head + `<div class="panel">
-        <p><b>Check the address above on your own wallet's screen</b> (your hardware wallet or wallet app, where you created it). Every character. Malware on another computer can change an address; it cannot change what your own wallet shows you.</p>
-        <label for="addrpart">Type characters 9 to 16 of the address, reading them from <b>your own wallet's</b> screen</label>
-        <input id="addrpart" class="mono" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="8" placeholder="8 characters" style="max-width:14em">
-        <p class="muted">Malware can make an address that starts and ends like yours. The middle is where it gives itself away.</p>
+        <p>${w.selfCard ? `<b>Take your printed receive card #${w.selfCard}</b> and compare the start and the end above with it, character by character. For "your own wallet" below, read that card.` : '<b>Open your own wallet</b> (your hardware wallet or wallet app) and show the receive address you used. Compare the start and the end above with it, character by character.'}</p>
+        <label for="addrpart">The middle is hidden here: type characters 9 to 16 of the address, <b>read from your own wallet's screen</b></label>
+        <input id="addrpart" class="mono" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="8 characters" style="max-width:16em">
+        ${scanButton('addrpart')}
+        <p class="muted">Or scan your wallet's receive QR code. If your wallet hides the middle of the address, use its "copy" or "show full address" option. Malware can make an address that starts and ends like yours: the middle is where it gives itself away.</p>
+        ${w.feeHigh ? `<label style="font-weight:400"><input type="checkbox" id="feeok" style="width:auto"> I have read the fee above and accept it</label>` : ''}
         <div class="row"><button data-act="reviewOk">Continue to signing</button><button class="ghost" data-act="home">Cancel</button></div>
       </div>`;
     }
@@ -401,14 +428,48 @@ const VIEWS = {
     }
     return head + `<div class="panel">
       <h2>Signed by keys ${w.signedBy.join(' and ')}</h2>
+      ${w.selfCard ? `<p><b>After it confirms,</b> the vault holds one deposit, on receive card #${w.selfCard}: tick that card off. The vault is not empty: keep every key card.</p>` : ''}
       <p>Take this to the online helper: <b>Broadcast</b>. It holds no secrets, and it can only send to the address above.</p>
-      <p><b>Before you call the vault empty,</b> look in <b>your own wallet</b>: the amount above must have arrived there. Then write "Swept on" on your map sheet and destroy the unused receive cards. Keep the key cards until nothing more has arrived for a year: someone may still pay an old receive card.</p>
+      ${w.selfCard ? '' : `<p><b>Before you call the vault empty,</b> look in <b>your own wallet</b>: the amount above must have arrived there. Then write "Swept on" on your map sheet and destroy the unused receive cards. Keep the key cards until nothing more has arrived for a year: someone may still pay an old receive card. If the online helper left some deposits out, the vault is not empty at all.</p>`}
       <p class="muted">If it does not confirm because fees rose, the helper's <b>Raise fee</b> makes a new sweep code from the same one. Sign that here with any 2 cards: it replaces this one.</p>
       ${qrBlock(w.hex)}
       <textarea id="hex" class="mono" readonly style="min-height:120px">${esc(w.hex)}</textarea>
       <div class="row"><button data-act="copyHex">Copy</button><button class="ghost" data-act="saveHex">Save as file</button><button class="ghost" data-act="home">Done</button></div>
     </div>`;
   },
+};
+
+// Rebuild a lost wallet map from all 3 key cards. Cards may be entered in any order; each passphrase is tried as
+// typed and in its generated form. The wallet fingerprint written on the key cards says which result is right.
+const REBUILD = () => {
+  const r = S.chk;
+  if (!r.fp) {
+    return `<h1>Rebuild the wallet map</h1>
+    <div class="panel">
+      <p>All 3 key cards, with their passphrases, are enough to rebuild the wallet map. Choose the network at the top first.</p>
+      <label for="rfp">The wallet fingerprint written on your key cards</label>
+      <input id="rfp" class="mono" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" placeholder="8 characters" style="max-width:14em">
+      <div class="row"><button data-act="rebuildFp">Next</button><button class="ghost" data-act="home">Back</button></div>
+    </div>`;
+  }
+  if (r.map) {
+    return `<h1>Wallet map rebuilt</h1>
+    <div class="panel">
+      <p class="ok">The 3 cards make wallet <b class="mono">${V.walletFingerprint(r.map)}</b>, the fingerprint on your cards.</p>
+      <p>Print new wallet map cards, a map sheet and a recovery guide now: keep one wallet map card with each key card.</p>
+      <div class="row"><button data-act="goPrint">Print</button><button class="ghost" data-act="home">Done</button></div>
+    </div>`;
+  }
+  return `<h1>Rebuild the wallet map</h1>
+    <div class="panel">
+      <h2>Key card ${r.keys.length + 1} of 3</h2>
+      <label for="words">The 12 words on the card</label>
+      <textarea id="words" inputmode="none" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+      <label for="pass">Its passphrase <span class="muted">(leave empty for a Quick vault)</span></label>
+      <input id="pass" type="password" inputmode="none" autocomplete="off" autocapitalize="off" spellcheck="false">
+      ${wordPad('words', 'pass')}
+      <div class="row"><button data-act="rebuildKey">Add this card</button><button class="ghost" data-act="home">Cancel</button></div>
+    </div>`;
 };
 
 // ---------------- create flow ----------------
@@ -440,7 +501,7 @@ const CREATE = {
     <label for="rolls">Rolls <span class="muted" id="rollcount">0 / ${MIN_ROLLS}</span></label>
     <div class="dice">${[1, 2, 3, 4, 5, 6].map((v) => `<button class="ghost" data-act="roll" data-v="${v}" aria-label="Rolled ${v}">${v}</button>`).join('')}</div>
     <div class="undo"><button class="ghost" data-act="unroll">Undo last roll</button></div>
-    <textarea id="rolls" class="mono nosel" inputmode="numeric" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-describedby="rollnote"></textarea>
+    <textarea id="rolls" class="mono nosel" inputmode="numeric" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-describedby="rollnote">${esc(S.c.draft || '')}</textarea>
     <p class="muted" id="rollnote" aria-live="polite">Tap the number you rolled, or type it. Only 1 to 6 count.</p>
     <div id="dicebars" aria-live="polite"></div>
     <div class="row"><button data-act="useRolls" id="userolls" disabled>Use my rolls</button>
@@ -466,11 +527,12 @@ const CREATE = {
 
   pass: () => `
     <h2>Passphrase for Key ${S.c.k + 1}</h2>
-    <p>Required with this card's words. <b>Never write it on the key card.</b> Memorise it, and write it in your passphrase letter, which is kept away from all key cards.</p>
+    <p>Required with this card's words. <b>Never write it on the key card.</b> Memorise it, and write it in <b>both copies</b> of the passphrase letter, which are kept away from all key cards.</p>
     <div class="pass mono">${esc(S.c.pass)}</div>
     <div class="row"><button data-act="newPass" class="ghost">Another one</button><button data-act="ownPass" class="ghost">Use my own</button></div>
-    ${S.c.own ? `<label for="ownpass">Your passphrase (at least 6 words or 30 characters)</label><input id="ownpass" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">` : ''}
-    <div class="row"><button data-act="keepPass">I have it memorised and written in the letter</button></div>`,
+    ${S.c.own ? `<label for="ownpass">Your passphrase (at least 6 words or 30 characters)</label><input id="ownpass" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+    <p class="muted">It is used <b>exactly</b> as you type it: capitals, spaces and punctuation all count. Write it in both copies of the letter exactly the same way.</p>` : ''}
+    <div class="row"><button data-act="keepPass">I have it memorised and written in both copies of the letter</button></div>`,
 
 };
 
@@ -612,7 +674,7 @@ function mapSheet(map) {
     <h3>If something goes wrong</h3>
     <p>Lost one key card: nothing is lost. Sweep with the other two into a new vault.<br>
     To open the vault: any 2 key cards, their passphrases, and the wallet map (the QR on any wallet map card).<br>
-    Heirs: collect two key cards and the passphrase letter, then follow the recovery guide.</p>
+    Heirs: collect two key cards, a wallet map card (one is kept with each key card) and the passphrase letter, then follow the recovery guide.</p>
     ${NO_SUPPORT()}
   </div>`;
 }
@@ -625,9 +687,17 @@ function guideSheet(map) {
     <p class="netw">${netWord()}</p>
     <p>This vault is a standard Bitcoin 2-of-3 multisig wallet (P2WSH, sortedmulti). You can open it with 3keys or without it.</p>
     <h3>With 3keys</h3>
-    <p>Get the 3keys page from github.com/defenwycke/3keys (check it against SHA256SUMS there), open it on a device in airplane mode, choose Sweep, and follow the steps with any two key cards and their passphrases. The online helper, used to find the deposits and send the sweep, never asks for words.</p>
+    <ol>
+      <li>Get 3keys from github.com/defenwycke/3keys and check it against SHA256SUMS there.</li>
+      <li><b>Online helper</b> (3keys-online.html, on any online device): scan a wallet map card, tap Find deposits, enter the address of your own wallet and make a sweep code.</li>
+      <li><b>3keys page, in airplane mode:</b> Sweep, scan or open the sweep code, check the address, then enter any 2 key cards and their passphrases. It gives you a signed transaction.</li>
+      <li><b>Online helper again:</b> Broadcast. Then check the money arrived in your own wallet.</li>
+    </ol>
+    <p>On one phone: open both pages in Safari or Chrome first, then turn on airplane mode for step 3 and off again for step 4, copying the codes between the two tabs. The online helper never asks for words.</p>
     <h3>Without 3keys (Sparrow Wallet)</h3>
-    <p><b>Do this on a computer in airplane mode</b>, and reset it afterwards: you will type 2 key cards' words into it. New wallet → Multi Signature, 2 of 3, Native Segwit (P2WSH). For two keystores: New or Imported Software Wallet → Mnemonic Words (BIP39), enter the card's 12 words, add its passphrase, derivation m/48'/${coin}'/0'/2'. For the third: xPub / Watch Only, using that key's xpub from the wallet map below. The wallet's addresses must match your receive cards. Then send everything to your own wallet.</p>
+    <p><b>1. Watch the vault (online computer, no words).</b> File → Import Wallet → Output Descriptor, and scan or paste the wallet map below. Sparrow shows the receive addresses (they must match your receive cards) and the balance. Create a transaction that sends everything to your own wallet and save it unsigned (PSBT) to a USB stick.</p>
+    <p><b>2. Sign (a computer in airplane mode, reset afterwards).</b> New wallet → Multi Signature, 2 of 3, Native Segwit (P2WSH). For two keystores: New or Imported Software Wallet → Mnemonic Words (BIP39), the card's 12 words, and its passphrase <b>exactly as written in the letter</b> (3keys-made ones are lower case, joined by "-"), derivation m/48'/${coin}'/0'/2'. Third keystore: xPub / Watch Only, from the wallet map below. Load the PSBT, sign, save it.</p>
+    <p><b>3. Send (back on the online computer).</b> Load the signed transaction in the watching wallet and Broadcast.</p>
     ${S.born?.date ? `<h3>When it was made</h3><p>${esc(bornText())}. A recovery wallet that asks for a start date (Bitcoin Core's rescan, for example) can start from a week before this.</p>` : ''}
     <h3>Wallet map (output descriptor)</h3>
     <div class="map">${esc(map)}</div>
@@ -655,6 +725,7 @@ function kitDocs() {
 }
 
 function printDoc(doc) {
+  if (['all', 'mapcards', 'filled', 'guide'].includes(doc)) S.kitPrinted = true;
   if (doc === 'receive' && !receiveAllowed()) { S.err = 'Check all 3 key cards first: the receive cards print once every card is proven.'; return go('check'); }
   printHtml(doc === 'all' ? kitDocs().map((f) => f(S.map)).join('') : (DOCS[doc] || EXTRA_DOCS[doc])(S.map));
 }
@@ -690,8 +761,12 @@ function netFromMap(map) {
 // ---------------- actions ----------------
 
 const ACT = {
-  home: () => { S.chk = null; S.printed = null; S.sw = null; closePrint(); go('home'); },
-  allowOnline: () => { S.allowOnline = true; render(); },
+  home: () => { S.chk = null; S.printed = null; S.sw = null; S.allowOnline = null; closePrint(); go('home'); },
+  allowOnline: () => {
+    if (S.net === 'mainnet' && val('offlineok').trim().toLowerCase() !== 'my device is offline') { S.err = 'Type "my device is offline" to continue.'; return render(); }
+    S.allowOnline = S.net;
+    render();
+  },
   startCreate: () => {
     S.net = val('net') || S.net;
     S.map = null;
@@ -744,8 +819,8 @@ const ACT = {
     S.cmb = null;
     go('created');
   },
-  roll: (el) => { document.getElementById('rolls').value += el.dataset.v; updateRolls(); },
-  unroll: () => { const b = document.getElementById('rolls'); b.value = b.value.replace(/[^1-6]/g, '').slice(0, -1); updateRolls(); },
+  roll: (el) => { const b = document.getElementById('rolls'); b.value += el.dataset.v; updateRolls(); S.c.draft = b.value; },
+  unroll: () => { const b = document.getElementById('rolls'); b.value = b.value.replace(/[^1-6]/g, '').slice(0, -1); updateRolls(); S.c.draft = b.value; },
   mode: (el) => {
     S.mode = el.dataset.m;
     if (S.mode === 'printed') {
@@ -786,9 +861,10 @@ const ACT = {
   ownPass: () => { S.c.own = true; render(); },
   keepPass: () => {
     if (S.c.own) {
-      const p = val('ownpass').trim();
+      const p = val('ownpass');
+      if (p !== p.trim()) { S.err = 'Remove the space at the start or end: it would be part of the passphrase and is easy to forget.'; return render(); }
       if (p.split(/\s+|-/).length < 6 && p.length < 30) { S.err = 'Too short. Use at least 6 words or 30 characters.'; return render(); }
-      S.c.pass = V.normalizePassphrase(p);
+      S.c.pass = p; // exactly as typed: Sparrow, Electrum and Core take it exactly
       S.c.own = false;
     }
     finishKey();
@@ -801,10 +877,58 @@ const ACT = {
     printEl.scrollIntoView();
   },
   startCheck: () => { S.chk = { parsed: false, verified: [] }; go('check'); },
+  startRebuild: () => { S.chk = { rebuild: true, fp: '', keys: [] }; render(); },
+  rebuildFp: () => {
+    const fp = val('rfp').trim().toUpperCase();
+    if (!/^[0-9A-F]{8}$/.test(fp)) { S.err = 'The wallet fingerprint is 8 characters, 0 to 9 and A to F.'; return render(); }
+    S.chk.fp = fp;
+    render();
+  },
+  rebuildKey: () => {
+    const r = S.chk;
+    const words = V.normalizeWords(val('words'));
+    if (!V.isValidMnemonic(words)) { S.err = 'Those are not 12 valid words. Check the spelling of each word.'; S.keep = { words: val('words'), pass: val('pass') }; return render(); }
+    r.noPass = (r.keys.length ? r.noPass : true) && val('pass') === '';
+    // Public parts only, one per way of reading the passphrase.
+    r.keys.push(V.passphraseCandidates(val('pass')).map((c) => {
+      const key = V.keyFromMnemonic(words, c, S.net);
+      return { fingerprint: key.fingerprint, origin: key.origin, xpub: key.xpub, identity: V.keyIdentity(key.account) };
+    }));
+    if (r.keys.length < 3) return render();
+    const orders = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
+    for (const o of orders) for (const a of r.keys[o[0]]) for (const b of r.keys[o[1]]) for (const c of r.keys[o[2]]) {
+      let map;
+      try { map = V.walletMap([a, b, c]); } catch { continue; }
+      if (V.walletFingerprint(map) === r.fp) {
+        r.map = map;
+        S.map = map;
+        S.checked = map; // every card was needed to make it: all 3 are proven
+        S.made = null;
+        S.printed = null;
+        S.mode = r.noPass ? 'quick' : null;
+        return render();
+      }
+    }
+    r.keys = [];
+    S.err = `These 3 cards and passphrases do not make wallet ${r.fp}. Check each card's words and passphrase (exactly as written in the letter), then enter all 3 again.`;
+    render();
+  },
+  othersChecked: () => {
+    if (!document.getElementById('othersok').checked) { S.err = 'Tick the box once every other card has passed Check on its own device.'; return render(); }
+    S.checked = S.chk.map;
+    S.map = S.chk.map;
+    printDoc('receive');
+  },
   loadMap: () => {
     const map = val('map').trim();
     try {
       netFromMap(map);
+      if (S.mapTyped) {
+        const fp = val('mapfp').trim().toUpperCase();
+        if (!fp) throw new Error('This wallet map was typed or pasted, not scanned: also type the wallet fingerprint printed on your wallet map card.');
+        V.parseWalletMap(map, S.net);
+        if (fp !== V.walletFingerprint(map)) throw new Error('This wallet map does not match the fingerprint you typed. Check both against your printed card.');
+      }
       if (S.map && map !== S.map && S.screen === 'check' && S.made === S.map) throw new Error('This wallet map is not the one of the vault you just made. Scan one of its own wallet map cards.');
       V.parseWalletMap(map, S.net);
       S.chk = { parsed: true, map, verified: [] };
@@ -816,8 +940,7 @@ const ACT = {
     const k = S.chk;
     const words = V.normalizeWords(val('words'));
     if (!V.isValidMnemonic(words)) { k.msg = 'Those are not 12 valid words. Check the spelling of each word.'; k.msgOk = false; S.keep = { words: val('words'), pass: val('pass') }; return render(); }
-    const key = V.keyFromMnemonic(words, V.normalizePassphrase(val('pass')), S.net);
-    const pos = V.keyPosition(k.map, key, S.net);
+    const pos = V.findCardKey(k.map, words, val('pass'), S.net)?.pos;
     if (!pos) { k.msg = 'This card and passphrase do not open this vault. Most often the passphrase is wrong, or it belongs to another key.'; k.msgOk = false; S.keep = { words: val('words'), pass: '', passWrong: true }; }
     else {
       if (!k.verified.includes(pos)) k.verified.push(pos);
@@ -843,7 +966,8 @@ const ACT = {
     const info = V.describeSweep(built.psbt, S.net);
     const rate = Number(info.fee) / V.sweepVsize(info.inputs);
     let feeWarn = '';
-    if (Number(info.fee) * 20 > Number(info.total)) feeWarn = 'The fee is more than 5% of the vault. Make sure that is what you want.';
+    const feeHigh = Number(info.fee) * 20 > Number(info.total) || rate > 500;
+    if (Number(info.fee) * 20 > Number(info.total)) feeWarn = `The fee is ${((100 * Number(info.fee)) / Number(info.total)).toFixed(1)}% of what is swept. Make sure that is what you want: the online helper can leave small deposits out.`;
     if (rate > 500) feeWarn += ` The fee rate is very high (${rate.toFixed(0)} sat/vB). Make a new sweep code with a lower fee unless you are sure.`;
     // This device's clock gives a rough block height (block 840,000 on 20.04.2024, ~10 min a block).
     // A lock far above it would only delay the sweep, but it is worth a second look.
@@ -851,12 +975,18 @@ const ACT = {
       feeWarn += ` This sweep cannot be mined before block ${info.lockTime.toLocaleString('en')}, which looks far in the future. Make a new sweep code unless you are sure.`;
     }
     S.map = map;
-    S.sw = { step: 'review', map, psbt: built.psbt, info, feeWarn, signedBy: [] };
+    // Combining: the destination is one of this vault's own receive cards.
+    const upTo = Math.max(...req.utxos.map((u) => u.index)) + 41;
+    const own = V.addresses(map, S.net, 0, upTo).find((a) => a.address === info.destination.toLowerCase());
+    S.sw = { step: 'review', map, psbt: built.psbt, info, feeWarn, feeHigh, signedBy: [], selfCard: own ? own.index + 1 : 0 };
     render();
   },
   reviewOk: () => {
-    const part = val('addrpart').trim().toLowerCase();
-    if (part !== S.sw.info.destination.slice(8, 16).toLowerCase()) { S.err = 'Those 8 characters do not match the address above. Read characters 9 to 16 from your own wallet, not from this page. If they really differ, do not sign: the address was changed.'; return render(); }
+    const dest = S.sw.info.destination.toLowerCase();
+    let part = val('addrpart').toLowerCase().replace(/[\s-]/g, '');
+    if (part.startsWith('bitcoin:')) part = part.slice(8).split('?')[0];
+    if (part !== dest && part !== dest.slice(8, 16)) { S.err = 'That does not match the address above. Read characters 9 to 16 from your own wallet, not from this page. If they really differ, do not sign: the address was changed.'; return render(); }
+    if (S.sw.feeHigh && !document.getElementById('feeok')?.checked) { S.err = 'Read the fee, then tick the box to accept it, or make a new sweep code with a lower fee.'; return render(); }
     S.sw.step = 'key';
     render();
   },
@@ -864,8 +994,9 @@ const ACT = {
     const w = S.sw;
     const words = V.normalizeWords(val('words'));
     if (!V.isValidMnemonic(words)) { S.err = 'Those are not 12 valid words. Check the spelling of each word.'; S.keep = { words: val('words'), pass: val('pass') }; return render(); }
-    const key = V.keyFromMnemonic(words, V.normalizePassphrase(val('pass')), S.net);
-    const pos = V.keyPosition(w.map, key, S.net);
+    const found = V.findCardKey(w.map, words, val('pass'), S.net);
+    const key = found?.key;
+    const pos = found?.pos;
     if (!pos) { S.err = 'This card and passphrase do not open this vault. Most often the passphrase is wrong.'; S.keep = { words: val('words'), pass: '', passWrong: true }; return render(); }
     if (w.signedBy.includes(pos)) { S.err = `Key ${pos} has already signed. Use one of the other two cards.`; return render(); }
     w.psbt = V.signSweep(w.psbt, key, w.map, S.net);
@@ -893,6 +1024,7 @@ const ACT = {
     if (!(b >= 2)) { S.err = 'Choose the batch: the one after the last batch listed on your map sheet.'; return render(); }
     netFromMap(map);
     try { V.parseWalletMap(map, S.net); } catch (e) { S.err = e.message; return render(); }
+    if (map === S.made && S.checked !== map) { S.err = 'This vault was made on this device and its cards have not passed Check yet. Check all 3 cards first.'; return render(); }
     S.map = map;
     S.refillFirst = V.addresses(map, S.net, 0, 1)[0].address;
     render();
@@ -928,7 +1060,8 @@ function updateRolls() {
 }
 
 app.addEventListener('input', (e) => {
-  if (e.target.id === 'rolls') updateRolls();
+  if (e.target.id === 'rolls') { updateRolls(); if (S.c) S.c.draft = e.target.value; }
+  if (e.target.id === 'map') S.mapTyped = e.isTrusted;
   if (e.target.id === 'vname') S.name = e.target.value.trim().slice(0, 24);
   if (e.target.id === 'net') S.net = e.target.value;
 });
@@ -939,6 +1072,9 @@ app.addEventListener('change', (e) => {
 
 window.addEventListener('online', render);
 window.addEventListener('offline', render);
-window.addEventListener('beforeunload', (e) => { if (S.c) { e.preventDefault(); e.returnValue = ''; } });
+// Until the wallet map is on paper, closing the page loses it.
+window.addEventListener('beforeunload', (e) => { if (S.c || (S.made && S.made === S.map && !S.kitPrinted)) { e.preventDefault(); e.returnValue = ''; } });
+// A page restored from the back/forward cache shows what it showed before: draw it again under today's rules.
+window.addEventListener('pageshow', (e) => { if (e.persisted) render(); });
 
 render();

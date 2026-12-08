@@ -90,6 +90,20 @@ try {
   await online.waitForSelector('text=3 deposits', { timeout: 30000 });
   check('helper finds all 3 deposits, including one on card #23', await online.isVisible('text=Card #23'));
   check('server throttling (429, no CORS header) is waited out and retried', throttled > 0, `${throttled} refused lookups retried`);
+  check('every deposit is ticked by default (all worth more than their fee)', (await online.$$eval('.pick', (c) => c.filter((x) => x.checked).length)) === 3);
+  // Combine: the destination is this vault's next unused receive card (#24, after card #23).
+  await online.check('input[name=where][value=combine]');
+  const combineTo = V.addresses(map, 'regtest', 23, 1)[0].address;
+  check('combine goes to the next unused receive card of the vault (#24)', await online.isVisible('text=receive card #24') && (await online.textContent('body')).replace(/\s/g, '').includes(combineTo));
+  await online.click('[data-act=make]');
+  const ccode = await online.inputValue('#code');
+  check('combine sweep code pays the vault itself', ccode.includes(`;to=${combineTo};`));
+  await online.click('[data-act=restart]');
+  await online.click('[data-act=find]');
+  await online.waitForSelector('text=3 deposits', { timeout: 30000 });
+  await online.uncheck('.pick[data-i="1"]');
+  check('unticking a deposit leaves it in the vault, and says so', await online.isVisible('text=2 of 3') && await online.isVisible('text=it is not empty afterwards'));
+  await online.check('.pick[data-i="1"]');
   await online.fill('#dest', dest);
   await online.click('[data-act=make]');
   const code = await online.inputValue('#code');
@@ -98,6 +112,17 @@ try {
   const frames = await online.$$eval('.qrpass.anim .frame', (f) => f.length);
   check('a sweep code too big for one QR is shown as an animated QR', code.length <= 1100 ? frames === 0 : frames === Math.ceil(code.length / 700), `${frames} frames`);
   check('sweep code locks to the current height (anti-fee-sniping)', code.includes(`;lock=${height};`), `lock=${height}`);
+
+  const offCombine = await browser.newPage();
+  await offCombine.goto('file://' + resolve('dist/3keys.html'));
+  await offCombine.context().setOffline(true);
+  await offCombine.selectOption('#net', 'regtest');
+  await offCombine.click('[data-act=startSweep]');
+  await offCombine.fill('#map', map);
+  await offCombine.fill('#code', ccode);
+  await offCombine.click('[data-act=readSweep]');
+  check('offline page recognises combining into its own receive card #24', await offCombine.isVisible('text=receive card #24 of this same vault'));
+  await offCombine.close();
 
   // ---- offline page: rebuild, review, sign with two cards
   const offline = await browser.newPage();
@@ -113,15 +138,17 @@ try {
   await offline.fill('#code', code);
   await offline.click('[data-act=readSweep]');
   const shownDest = (await offline.textContent('.panel.warn .mono[style]')).replace(/\s/g, '');
-  check('offline page shows the destination', shownDest === dest, shownDest);
+  check('offline page shows the start and end of the destination, middle hidden', shownDest.startsWith(dest.slice(0, 8)) && shownDest.endsWith(dest.slice(16)) && !shownDest.includes(dest.slice(8, 16)), shownDest);
   check('offline page shows 3 deposits, 1.02 BTC', await offline.isVisible('text=3 deposits, 1.02000000 BTC'));
   await offline.click('[data-act=reviewOk]');
-  check('signing waits until characters 9-16 of the address are typed', await offline.isVisible('text=do not match the address above'));
+  check('signing waits until characters 9-16 of the address are typed', await offline.isVisible('text=does not match the address above'));
   await offline.fill('#addrpart', 'qqqqqqqq');
   await offline.click('[data-act=reviewOk]');
-  check('a different middle of the address is refused', await offline.isVisible('text=do not match the address above'));
-  await offline.fill('#addrpart', dest.slice(8, 16).toUpperCase());
+  check('a different middle of the address is refused', await offline.isVisible('text=does not match the address above'));
+  await offline.fill('#addrpart', dest.slice(8, 12).toUpperCase() + ' ' + dest.slice(12, 16)); // grouped by 4, as many wallets show it
   await offline.click('[data-act=reviewOk]');
+  const fullDest = (await offline.textContent('.panel .mono[style]')).replace(/\s/g, '');
+  check('after the middle is typed, the whole address shows', fullDest === dest, fullDest);
 
   await offline.fill('#words', cards[2].words);
   await offline.fill('#pass', 'not-the-passphrase');
