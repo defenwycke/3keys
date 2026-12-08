@@ -1,4 +1,5 @@
-// 3keys offline page. No network: the page's Content-Security-Policy blocks every connection.
+// 3keys offline page. The page's Content-Security-Policy blocks fetch and loads, but not every way out (WebRTC, navigation):
+// only airplane mode does, so the screens that show or take words refuse to run while the device is online.
 import * as V from '../src/vault.js';
 import encodeQR from 'qr';
 import { scanButton } from './scan.js';
