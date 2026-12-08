@@ -203,6 +203,24 @@ check('sweep size: P2PKH destination counted at 34 bytes (25-byte script)', V.sw
   fake.updateInput(0, { bip32Derivation: [[keys[0].master.publicKey, { fingerprint: 1, path: [0] }]] }, true);
   const imp2 = V.importPsbt(fake.toPSBT(), map, net);
   check('wrong key paths in a PSBT are replaced from the wallet map', !!V.signSweep(imp2.psbt, keys[0], map, net));
+  // Round-5 review: signatures in a PSBT must be real and SIGHASH_ALL; no date or relative locks; no unsafe destination.
+  const refused = (f, re) => { try { f(); return false; } catch (e) { return re.test(e.message); } };
+  const halfTx = btc.Transaction.fromPSBT(V.psbtFromBytesOrText(half));
+  const forged = btc.Transaction.fromPSBT(V.psbtFromBytesOrText(half));
+  const [[pub, sig]] = halfTx.getInput(0).partialSig;
+  const bad = Uint8Array.from(sig); bad[10] ^= 1;
+  forged.updateInput(0, { partialSig: undefined }, true); forged.updateInput(0, { partialSig: [[pub, bad]] }, true);
+  check('a PSBT with a forged signature is refused', refused(() => V.importPsbt(forged.toPSBT(), map, net), /does not check out/));
+  const none = btc.Transaction.fromPSBT(V.psbtFromBytesOrText(half));
+  const nsig = Uint8Array.from(sig); nsig[nsig.length - 1] = 2;
+  none.updateInput(0, { partialSig: undefined }, true); none.updateInput(0, { partialSig: [[pub, nsig]] }, true);
+  check('a PSBT signature that is not SIGHASH_ALL is refused', refused(() => V.importPsbt(none.toPSBT(), map, net), /whole transaction/));
+  const rel = btc.Transaction.fromPSBT(built.psbt);
+  rel.updateInput(0, { sequence: 0xffff }, true);
+  check('a PSBT with a relative timelock is refused', refused(() => V.importPsbt(rel.toPSBT(), map, net), /waiting period/));
+  check('locks: a date lock is refused', refused(() => V.checkLocks(2, 4102444800, [V.SWEEP_SEQUENCE]), /locked to a date/) && refused(() => V.checkLocks(2, 200, [0xffff]), /waiting period/) && (V.checkLocks(2, 200, [V.SWEEP_SEQUENCE]), true));
+  const p2a = V.encodeSweepCode({ network: net, wallet: V.walletFingerprint(map), destination: 'tb1pfees9rn5nz', fee: 900n, lockTime: 200, utxos: [{ txid, vout: 0, index: 0 }], txs: { [txid]: prevHex } });
+  check('a sweep to a pay-to-anchor address (anyone can take it) is refused', refused(() => V.decodeSweepCode(p2a), /never pay/));
 }
 
 console.log(failures ? `\n${failures} FAILED` : '\nALL PASSED');

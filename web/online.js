@@ -29,7 +29,7 @@ function render() {
   app.innerHTML = `
   <div class="bar"><a href="#" class="brand" data-act="restart" aria-label="Online helper start">${logo()}3KEYS · ONLINE HELPER <span class="ver">v${__VERSION__}</span></a><span class="status on">NEVER TYPE KEY WORDS HERE</span></div>
   <div class="strip"><span>${S.net === 'mainnet' ? '<b>REAL BITCOIN.</b> Experimental, not yet reviewed: do not put real bitcoin in a 3keys vault yet.' : '<b>Practice coins.</b> Experimental, not yet reviewed.'}</span></div>
-  <p class="muted">This page only reads the public blockchain. Your key cards are used in the offline page, never here.</p>
+  <p class="muted">This page only reads the public blockchain. Scan the QR on your <b>map sheet</b> (or a wallet map card). Never hold a key card up to this device's camera: its words would be in view. Key cards are only used in the offline page.</p>
   <div class="row"><button class="${S.tab === 'prepare' ? '' : 'ghost'}" data-act="tab" data-tab="prepare">1 · Prepare sweep</button>
   <span class="tab2" title="Signing happens on the offline page, with 2 key cards">2 · Sign offline</span>
   <button class="${S.tab === 'broadcast' ? '' : 'ghost'}" data-act="tab" data-tab="broadcast">3 · Broadcast</button>
@@ -304,7 +304,7 @@ const ACT = {
         const hex = code.replace(/\s+/g, '').toLowerCase();
         if (!/^(?:[0-9a-f]{2})+$/.test(hex)) throw new Error('Paste a 3keys sweep code or a signed transaction.');
         const map = val('bumpmap').trim();
-        if (!map) throw new Error('A signed transaction also needs the wallet map: scan a wallet map card.');
+        if (!map) throw new Error('A signed transaction also needs the wallet map: scan the QR on your map sheet.');
         const coin = /\/48h\/(\d)h\//.exec(map)?.[1];
         if ((coin === '0') !== (S.net === 'mainnet')) throw new Error('This wallet map is for another network: choose it under Advanced.');
         readServer();

@@ -9,6 +9,7 @@ import * as btc from '@scure/btc-signer';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, hexToBytes, utf8ToBytes, concatBytes, randomBytes } from '@noble/hashes/utils.js';
 import { base64 } from '@scure/base';
+import { secp256k1 } from '@noble/curves/secp256k1.js';
 
 const H = 0x80000000;
 
@@ -182,6 +183,7 @@ export function buildSweep(map, network, utxos, destination, { feeRate, fee: fix
     });
   }
   const destScript = btc.OutScript.encode(btc.Address(net.btc).decode(destination));
+  checkDestination(destScript);
   const fee = fixedFee !== undefined
     ? BigInt(fixedFee)
     : BigInt(Math.ceil(sweepVsize(utxos.length, destScript.length) * feeRate));
@@ -321,7 +323,7 @@ export function decodeSweepCode(text) {
   if (!utxos.length) throw new Error('sweep code: nothing to sweep');
   if (utxos.length > MAX_SWEEP_INPUTS) throw new Error(`sweep code: more than ${MAX_SWEEP_INPUTS} deposits`);
   if (new Set(utxos.map((u) => u.txid + ':' + u.vout)).size !== utxos.length) throw new Error('sweep code: repeated input');
-  btc.Address(NETWORKS[f.net].btc).decode(f.to); // throws on a bad or wrong-network address
+  checkDestination(btc.OutScript.encode(btc.Address(NETWORKS[f.net].btc).decode(f.to))); // throws on a bad, wrong-network or unsafe address
   if (f.card !== undefined && !/^\d{1,10}$/.test(f.card)) throw new Error('sweep code: bad card number');
   const toCard = f.card === undefined ? undefined : Number(f.card);
   if (toCard !== undefined && (toCard > Math.max(...utxos.map((u) => u.index)) + COMBINE_AHEAD || toCard >= SCAN_LIMIT)) {
@@ -395,6 +397,22 @@ export function psbtFromBytesOrText(data) {
 }
 export const psbtToBase64 = (psbt) => base64.encode(psbt);
 
+// A sweep may only pay a normal address type someone's own wallet shows. Refused: pay-to-anchor
+// (anyone can take it) and anything unknown.
+const DEST_TYPES = ['pkh', 'sh', 'wpkh', 'wsh', 'tr'];
+export function checkDestination(script) {
+  let o;
+  try { o = btc.OutScript.decode(script); } catch { throw new Error('the destination is not a normal bitcoin address'); }
+  if (!DEST_TYPES.includes(o.type)) throw new Error(`the destination is a kind of address (${o.type}) a sweep must never pay: anyone could take it, or no wallet could spend it`);
+}
+// Locks: only a block height, and no relative locks (BIP68), so a signed sweep can always be mined.
+export function checkLocks(version, lockTime, sequences) {
+  if (lockTime >= 500000000) throw new Error('this transaction is locked to a date. A 3keys sweep is only ever locked to a block height. Do not sign it.');
+  if (version >= 2 && sequences.some((q) => q < 0x80000000 && (q & 0xffff) > 0)) {
+    throw new Error('this transaction carries a waiting period (a relative timelock) that would stop it being mined for a long time. Do not sign it.');
+  }
+}
+
 export function importPsbt(data, map, network) {
   const parsed = parseWalletMap(map, network);
   const net = NETWORKS[network];
@@ -421,6 +439,9 @@ export function importPsbt(data, map, network) {
   }
   if (new Set(ins.map((u) => u.txid + ':' + u.vout)).size !== ins.length) throw new Error('repeated input');
   const destScript = tx.getOutput(0).script;
+  checkDestination(destScript);
+  checkLocks(tx.version, tx.lockTime, ins.map((u) => u.sequence));
+  if (tx.getOutput(0).amount < 546n) throw new Error('the amount it pays is too small to be sent (dust)');
   const dest = bytesToHex(destScript);
   let toCard;
   let left = ins.length;
@@ -447,8 +468,18 @@ export function importPsbt(data, map, network) {
   // Keep only signatures by this vault's own keys for that input; note which keys signed every input.
   let signedBy = null;
   ins.forEach((u, i) => {
-    const legs = payment(parsed, u.index).legs;
+    const p = payment(parsed, u.index);
+    const legs = p.legs;
     const mine = u.sigs.filter(([pub]) => legs.some((l) => bytesToHex(l.pubkey) === bytesToHex(pub)));
+    // Every signature must be real and cover the whole transaction (SIGHASH_ALL), or a forged one could make
+    // the page say a key signed, refuse an honest card, or end in a transaction that cannot be sent.
+    const hash = fresh.preimageWitnessV0(i, p.witnessScript, btc.SigHash.ALL, u.amount);
+    for (const [pub, sig] of mine) {
+      if (sig[sig.length - 1] !== btc.SigHash.ALL) throw new Error('this PSBT carries a signature that does not cover the whole transaction. Do not sign it.');
+      let ok = false;
+      try { ok = secp256k1.verify(sig.subarray(0, -1), hash, pub, { prehash: false, format: 'der', lowS: false }); } catch {}
+      if (!ok) throw new Error('this PSBT carries a signature that does not check out. Start again from a fresh sweep code or PSBT.');
+    }
     if (mine.length) fresh.updateInput(i, { partialSig: mine }, true);
     const pos = mine.map(([pub]) => legs.find((l) => bytesToHex(l.pubkey) === bytesToHex(pub)).pos);
     signedBy = signedBy === null ? pos : signedBy.filter((p) => pos.includes(p));

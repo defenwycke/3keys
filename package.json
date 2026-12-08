@@ -8,6 +8,7 @@
   },
   "type": "module",
   "dependencies": {
+    "@noble/curves": "2.4.0",
     "@noble/hashes": "2.5.0",
     "@scure/base": "2.4.0",
     "@scure/bip32": "2.4.0",

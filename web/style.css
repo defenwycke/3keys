@@ -168,3 +168,8 @@ a.brand { color: var(--ink); text-decoration: none; }
 .mcard .qlab { font-size: 9pt; }
 .mcard .q { width: 2.3in; }
 .qsub { margin-top: 1px; text-align: center; font-size: 7.5pt; color: #44403c; }
+/* Map sheet: the wallet map QR to scan on online devices (it sits on no secret). */
+.mapqr { display: flex; gap: 14px; align-items: center; margin: 8px 0; }
+.mapqr .q { width: 1.2in; flex: none; text-align: center; }
+.mapqr .q svg { width: 100%; height: auto; }
+.mapqr p { font-size: 9.5pt; margin: 0; }
