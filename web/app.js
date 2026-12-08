@@ -231,7 +231,7 @@ const VIEWS = {
     if (c.step === 'quick') return `<div class="panel">${CREATE.quick()}</div>`;
     if (!c.single) {
       // One device: make all 3 keys, print the finished key cards, then write each key's words onto its card.
-      if (c.step === 'words') return `<h1><span class="kchip k${n}">KEY ${n}</span> ${KEYCOL[n - 1][0].toUpperCase() + KEYCOL[n - 1].slice(1)} key card</h1><p class="stepline"><b>Write the words</b></p><div class="panel">${CREATE.words()}</div>`;
+      if (c.step === 'words') return `${journey(2)}<h1>Write Key ${n} on the <span class="kchip k${n}">${KEYCOL[n - 1]}</span> card</h1><div class="panel">${CREATE.words()}</div>`;
       const names = { dice: 'Roll the dice', pass: 'Choose its passphrase' };
       return `<h1>Make Key ${n} of 3</h1><p class="stepline">Step ${c.step === 'dice' ? 1 : 2} of 2: <b>${names[c.step]}</b></p><div class="panel">${CREATE[c.step]()}</div>`;
     }
@@ -295,7 +295,7 @@ const VIEWS = {
 
   created: () => {
     const fp = V.walletFingerprint(S.map);
-    return `
+    return `${S.printed ? '' : journey(3)}
     <h1>Your vault is ready</h1>
     <div class="panel">
       <p>Wallet fingerprint, printed on every paper.${S.keysWithMap ? '' : ' Write it on each key card too:'}</p>
@@ -304,19 +304,24 @@ const VIEWS = {
         ? '<p class="bad">Practice kit: the words are printed on the key cards. Anyone holding 2 of them can spend. Practice coins only.</p>'
         : `<p class="muted">The three keys exist only on your cards${S.mode === 'quick' ? '' : ' and in your passphrases'} now. This page has forgotten them.</p>`}
     </div>
-    <div class="panel">
+    ${S.printed ? `<div class="panel">
       <h2>Next</h2>
-      ${S.printed ? '<p>1. Print the kit. 2. Practise: send practice coins to receive card #1, then sweep with 2 of the cards.</p>' : `<ol>
-        ${S.keysWithMap
-          ? `<li><b>Print the kit:</b> the map sheet and the recovery guide${letterInKit() ? ', and the passphrase letter' : ''}. Your key cards already carry the wallet map.</li>
-        <li><b>Check your cards:</b> scan the QR on a <b>printed</b> key card, then enter each key card's words. This proves every card opens the vault the paper describes.</li>`
-          : `<li><b>Print the kit:</b> 3 wallet map cards (one goes with each key card), the map sheet and the recovery guide${letterInKit() ? ', and the passphrase letter' : ''}. Write the wallet fingerprint on each key card.</li>
-        <li><b>Check your cards:</b> scan a <b>printed</b> wallet map card, then enter each key card${S.multi ? ' (on its own device if you can)' : ''}. This proves every card opens the vault the paper describes.</li>`}
-        <li><b>Print the receive cards.</b> They unlock once all 3 cards pass.</li>
-        <li><b>Test it with a small amount</b> before you save: send a little to receive card #1. On the online helper, Find deposits and choose <b>Move within this vault</b>: it goes to the next receive card, signed here with 2 cards. Once it shows on that card, your vault is proven on the real network. Then start saving into it.</li>
-      </ol>`}
+      <p>1. Print the kit. 2. Practise: send practice coins to receive card #1, then sweep with 2 of the cards.</p>
       <div class="row"><button data-act="goPrint">Print the kit</button><button class="ghost" data-act="startCheck">Check my cards</button></div>
-    </div>`;
+    </div>` : S.keysWithMap ? `<div class="panel">
+      <h2>Next: step 3, check your cards</h2>
+      <p>Scan the QR on a <b>printed</b> key card, then enter each card's words. This proves every card opens the vault the paper describes.</p>
+      <p>Once all 3 pass, the rest of the kit prints in one go: the 20 receive cards, the map sheet and the recovery guide${letterInKit() ? ', and the passphrase letter' : ''}.</p>
+      <div class="row"><button data-act="startCheck">Check my cards</button></div>
+      <p class="muted">No time to check now? <a href="#" data-act="goPrint">Print the map sheet and recovery guide</a> first, and check later. The receive cards wait for the check.</p>
+    </div>` : `<div class="panel">
+      <h2>Next</h2>
+      <ol>
+        <li><b>Print the 3 wallet map cards</b> (one goes with each key card) and write the wallet fingerprint on each key card.</li>
+        <li><b>Check your cards:</b> scan a <b>printed</b> wallet map card, then enter each key card${S.multi ? ' (on its own device if you can)' : ''}. Once all 3 pass, the receive cards print.</li>
+      </ol>
+      <div class="row"><button data-act="goPrint">Print the kit</button><button class="ghost" data-act="startCheck">Check my cards</button></div>
+    </div>`}`;
   },
 
   print: () => {
@@ -347,12 +352,13 @@ const VIEWS = {
     const k = S.chk;
     if (k.rebuild) return REBUILD();
     if (!k.parsed) {
-      return `<h1>Check my cards</h1>
+      return `${S.made && !S.printed ? journey(3) : ''}<h1>Check my cards</h1>
       <div class="panel">
-        <label for="map">Wallet map</label>
-        <textarea id="map" class="mono" placeholder="wsh(sortedmulti(2,…))#…" autofocus></textarea>
+        <h2>1. Scan the QR on a printed key card</h2>
         ${scanButton('map')}
-        <p class="muted">Scan the wallet map QR on one of your <b>printed</b> key cards (or wallet map cards). Reading it from paper proves the map you will rely on is printed and correct: with 2 key cards but no wallet map, a vault cannot be opened.</p>
+        <p class="muted">Or a wallet map card. Reading it from paper proves the map you will rely on is printed and correct: with 2 key cards but no wallet map, a vault cannot be opened.</p>
+        <label for="map">The wallet map <span class="muted">(fills in when you scan)</span></label>
+        <textarea id="map" class="mono" placeholder="wsh(sortedmulti(2,…))#…"></textarea>
         <label for="mapfp">No camera? Paste or type the wallet map from the recovery guide, then type the wallet fingerprint printed on the card</label>
         <input id="mapfp" class="mono" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" placeholder="8 characters" style="max-width:14em">
         <div class="row"><button data-act="loadMap">Load</button><button class="ghost" data-act="home">Back</button></div>
@@ -361,14 +367,21 @@ const VIEWS = {
     }
     const addrs = V.addresses(k.map, S.net, 0, 20);
     const done = k.verified.length;
-    return `<h1>Check my cards</h1>
+    return `${S.made === k.map && !S.printed ? journey(done === 3 ? 4 : 3) : ''}<h1>Check my cards</h1>
     <div class="panel">
       <p>Wallet fingerprint <b class="mono fp">${V.walletFingerprint(k.map)}</b></p>
       <p class="muted">It must match the fingerprint on every card.</p>
       <p>${[1, 2, 3].map((i) => (k.verified.includes(i) ? `<span class="ok">Key ${i} ✓</span>` : `<span class="muted">Key ${i} not checked</span>`)).join(' &nbsp; ')}</p>
       ${done === 3 ? `<p class="ok">All three cards open this vault. Any two of them can sweep it.</p>
-      <div class="row"><button data-act="printDoc" data-doc="receive">Print receive cards #1–20</button></div>
-      <p class="muted">Write today's date next to "Cards checked on" on your map sheet.</p>` : done === 2 ? `<p class="ok">Two cards proven: enough to sweep. Check the third too: the receive cards print once all 3 pass.</p>` : ''}
+      ${S.made === k.map && !S.restPrinted && !S.printed ? `<h2>Print the rest of the kit</h2>
+      <button class="big" data-act="printDoc" data-doc="all">Print the rest of the kit<small>${kitList()}</small></button>
+      <div class="row"><button class="ghost" data-act="printDoc" data-doc="receive">Receive cards #1–20 only</button></div>`
+      : `<div class="row"><button data-act="printDoc" data-doc="receive">Print receive cards #1–20</button></div>`}
+      <h2>Then</h2>
+      <ol>
+        <li><b>Step 4:</b> put each key card in a different place, and write the places on the map sheet.</li>
+        <li><b>Test it with a small amount</b> before you save: send a little to receive card #1. On the online helper, Find deposits and choose <b>Move within this vault</b>: it goes to the next receive card, signed here with 2 cards. Once it shows on that card, your vault works on the real network.</li>
+      </ol>` : done === 2 ? `<p class="ok">Two cards proven: enough to sweep. Check the third too: the receive cards print once all 3 pass.</p>` : ''}
       ${done && done < 3 && S.multi && S.made === k.map ? `<div class="panel">
         <p><b>Each card on its own device?</b> Then check only this device's card here, and the others on their own devices, each against a printed wallet map card. Once every card has passed:</p>
         <label style="font-weight:400"><input type="checkbox" id="othersok" style="width:auto"> The other key cards passed Check on their own devices, against this same wallet fingerprint</label>
@@ -549,7 +562,7 @@ const CREATE = {
   print: () => {
     const hp = hasPassphrases();
     const c = S.c;
-    return `<h1>Your vault exists: print its 3 key cards</h1>
+    return `${journey(1)}<h1>Your vault exists: print its 3 key cards</h1>
     <div class="panel">
       <p>Wallet fingerprint <b class="mono fp">${V.walletFingerprint(S.map)}</b></p>
       <p>Each key card carries this vault's wallet map QR, its fingerprint and its Key ID, and 12 empty lines. Nothing secret is printed: each key's words go on by hand, next${hp ? ', and the passphrases go in the passphrase letter' : ''}.</p>
@@ -588,9 +601,9 @@ const CREATE = {
     ${S.c.diceOnly ? '' : '<button class="ghost" data-act="skipRolls">Skip: device randomness only</button>'}</div>`,
 
   words: () => `
-    <h2>Write these 12 words on the <span class="kchip k${S.c.k + 1}">${KEYCOL[S.c.k]}</span> card, Key ${S.c.k + 1}</h2>
-    ${!S.c.single ? `<p class="panel">The ${KEYCOL[S.c.k]} card with the big <b>${S.c.k + 1}</b>, wallet <b class="mono">${V.walletFingerprint(S.map)}</b> and Key ID <b class="mono">${esc(S.c.keys[S.c.k].fingerprint.toString(16).padStart(8, '0'))}</b>. Check all three before you write: a card from an earlier try looks the same but belongs to another vault.</p>` : ''}
-    <p>By hand, in order. Never photograph them or type them anywhere else.</p>
+    ${S.c.single ? `<h2>Write these 12 words on the <span class="kchip k${S.c.k + 1}">${KEYCOL[S.c.k]}</span> card, Key ${S.c.k + 1}</h2>` : ''}
+    ${!S.c.single ? `<p class="panel">Card ${S.c.k + 1} of 3 (${KEYCOL[S.c.k]}), wallet <b class="mono">${V.walletFingerprint(S.map)}</b> and Key ID <b class="mono">${esc(S.c.keys[S.c.k].fingerprint.toString(16).padStart(8, '0'))}</b>. Check all three before you write: a card from an earlier try looks the same but belongs to another vault.</p>` : ''}
+    <p>By hand, in order, laid out as on the card. Never photograph them or type them anywhere else.</p>
     <div class="words mono nosel">${S.c.words.split(' ').map((w, i) => `<div><span>${i + 1}</span>${esc(w)}</div>`).join('')}</div>
     ${S.c.rolls ? `<div class="panel" id="dicecheck">
       <b>Check these words without trusting this page</b>
@@ -606,7 +619,7 @@ const CREATE = {
     ${!S.c.single && S.c.pass ? `<h2>Passphrase for Key ${S.c.k + 1}</h2>
     <p>Write it in <b>both copies</b> of the passphrase letter, next to "Key ${S.c.k + 1} passphrase", exactly as shown. <b>Never on the key card.</b></p>
     <div class="pass mono">${esc(S.c.pass)}</div>` : ''}
-    <label style="font-weight:400"><input type="checkbox" id="wrote" style="width:auto"> I wrote all 12 words, in order, on Key card ${S.c.k + 1}</label>
+    <label style="font-weight:400"><input type="checkbox" id="wrote" style="width:auto"> I wrote all 12 words, in order, on Key card ${S.c.k + 1} (${KEYCOL[S.c.k]})</label>
     ${!S.c.single && S.c.pass ? `<label style="font-weight:400"><input type="checkbox" id="wrotepass" style="width:auto"> I wrote its passphrase in both copies of the letter</label>` : ''}
     <div class="row"><button data-act="wroteWords">Next</button></div>`,
 
@@ -649,7 +662,7 @@ function nextKey() {
   S.map = V.walletMap(c.keys);
   S.born = vaultBorn();
   S.checked = null;
-  S.kitPrinted = false;
+  S.kitPrinted = false; S.restPrinted = false; S.startPrinted = false;
   S.allowOnline = null; // printing may go online: the words must find the device offline again
   c.step = 'print';
   c.words = c.pass = c.rolls = null;
@@ -732,6 +745,9 @@ const NO_SUPPORT = () => `<p class="nosupport"><b>3keys has no support desk, no 
 // The colour is a fill or a thick border behind black text: yellow text would not read.
 // Every coloured mark also carries the key's number, so a black-and-white print still reads.
 const KEYCOL = ['cyan', 'magenta', 'yellow'];
+// On screen, the same 6 steps as the printed Start here page. now: the step this screen is.
+const JOURNEY = ['Cut', 'Write', 'Check', 'Places', 'Receive', 'Map'];
+const journey = (now) => `<ol class="journey" aria-label="Step ${now} of 6">${JOURNEY.map((t, i) => `<li class="${i + 1 < now ? 'done' : i + 1 === now ? 'now' : ''}"><i>${i + 1 < now ? '✓' : i + 1}</i>${t}</li>`).join('')}</ol>`;
 // A numbered step badge: the same 1–6 as the "Start here" page, so each paper says which step it belongs to.
 const stepHead = (n, text) => `<div class="stephead"><span class="badge">${n}</span>${text}</div>`;
 
@@ -969,6 +985,7 @@ function printDoc(doc) {
   if (doc === 'keys' && S.c) S.c.printedKeys = true;
   if (['all', 'mapcards', 'filled', 'guide', 'keys', 'keycards'].includes(doc)) S.kitPrinted = true;
   if (['all', 'keys', 'blank', 'start'].includes(doc)) S.startPrinted = true;
+  if (['all', 'map', 'guide'].includes(doc)) S.restPrinted = true; // the map sheet and guide: printed once is enough
   if (doc === 'receive' && !receiveAllowed()) { S.err = 'Check all 3 key cards first: the receive cards print once every card is proven.'; return go('check'); }
   printHtml(doc === 'all' ? kitDocs().map((f) => f(S.map)).join('') : (DOCS[doc] || EXTRA_DOCS[doc])(S.map));
 }
@@ -1027,7 +1044,7 @@ const ACT = {
     S.name = ''; // a new vault starts unnamed
     S.letterEarly = false;
     S.passOwn = false;
-    S.kitPrinted = false;
+    S.kitPrinted = false; S.restPrinted = false; S.startPrinted = false;
     S.born = null;
     S.keysWithMap = null;
     S.c = newKeyState(0, []);
@@ -1035,7 +1052,7 @@ const ACT = {
     go('create');
   },
   goAbout: () => go('about'),
-  goMulti: () => { S.net = val('net') || S.net; S.keysWithMap = false; S.one = null; S.mode = null; S.printed = null; S.letterEarly = false; S.passOwn = false; S.kitPrinted = false; S.born = null; go('multi'); },
+  goMulti: () => { S.net = val('net') || S.net; S.keysWithMap = false; S.one = null; S.mode = null; S.printed = null; S.letterEarly = false; S.passOwn = false; S.kitPrinted = false; S.restPrinted = false; S.startPrinted = false; S.born = null; go('multi'); },
   startChain: () => { S.map = null; S.c = newKeyState(0, [], false, true); go('create'); },
   continueChain: async () => {
     const file = document.getElementById('setupfile').files[0];
@@ -1072,7 +1089,7 @@ const ACT = {
     S.map = V.walletMap(keys);
     S.made = S.map;
     S.checked = null;
-    S.kitPrinted = false;
+    S.kitPrinted = false; S.restPrinted = false; S.startPrinted = false;
     S.born = vaultBorn();
     S.multi = true;
     S.keysWithMap = false;
@@ -1206,7 +1223,7 @@ const ACT = {
         S.mode = r.noPass ? 'quick' : null;
         S.born = null; // a rebuilt map does not say when the vault was made
         S.keysWithMap = false; // new wallet map cards are printed for the cards you have
-        S.kitPrinted = false;
+        S.kitPrinted = false; S.restPrinted = false; S.startPrinted = false;
         return render();
       }
     }

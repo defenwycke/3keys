@@ -24,7 +24,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 label { font-weight: 600; display: block; margin: 12px 0 4px; }
 input, textarea, select { font: inherit; width: 100%; padding: 10px; border: 2px solid var(--muted); background: #fff; color: var(--ink); }
 textarea { min-height: 84px; }
-.words { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 16px; margin: 14px 0; }
+/* Same layout as the printed card: 3 columns, filled top to bottom (1–4, 5–8, 9–12). */
+.words { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(4, auto); grid-auto-flow: column; gap: 8px 16px; margin: 14px 0; }
 .words div { border-bottom: 1px solid var(--line); padding: 4px 0; font-size: 18px; }
 .words span { color: var(--muted); display: inline-block; width: 2.2em; font-size: 14px; }
 .pass { font-size: 22px; padding: 12px; border: 2px dashed var(--accent); text-align: center; margin: 12px 0; word-break: break-all; }
@@ -72,7 +73,7 @@ td, th { border-bottom: 1px solid var(--line); padding: 6px 4px; text-align: lef
 .mono, code { overflow-wrap: anywhere; }
 /* Words: number and word stay on one line; 2 columns on phones so 8-letter words fit. */
 .words div { white-space: nowrap; overflow: hidden; text-overflow: clip; }
-@media (max-width: 560px) { .words { grid-template-columns: repeat(2, minmax(0, 1fr)); } .panel { padding: 16px; } }
+@media (max-width: 560px) { .panel { padding: 16px; } .words { gap: 6px 10px; } .words div { font-size: 15px; } .words span { width: 1.6em; font-size: 12px; } }
 .bars { display: grid; gap: 3px; margin: 4px 0 6px; max-width: 420px; }
 .bars div { display: grid; grid-template-columns: 1.4em minmax(0, 1fr) 2.4em; align-items: center; gap: 8px; font-size: 13px; }
 .bars i { display: block; height: 10px; background: var(--ink); min-width: 2px; }
@@ -250,3 +251,10 @@ h2 .kchip { display: inline-block; width: auto; padding: 0 8px; font-size: 0.9em
 .mapside .kchip { width: 0.7in; }
 .mapside .mrow .when { width: 1in; }
 .mapside .mrow .lab { width: 1.3in; }
+/* The 6 steps of the Start here page, on screen. */
+.journey { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; margin: 6px 0 14px; list-style: none; padding: 0; }
+.journey li { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: var(--muted); text-align: center; line-height: 1.2; }
+.journey li i { font-style: normal; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--muted); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; }
+.journey li.done i { background: #f7931a; border-color: #f7931a; color: #1c1917; }
+.journey li.now { color: var(--ink); font-weight: 700; }
+.journey li.now i { background: var(--ink); border-color: var(--ink); color: #fff; }
