@@ -7,6 +7,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 KEY=852C2B3190F5B928
+# gpg asks for the key's passphrase on this terminal: it needs a real one (not Claude Code's "!" prompt).
+if ! tty -s; then echo "Run this in a terminal window of your own: gpg needs it to ask for the key's passphrase." >&2; exit 1; fi
+export GPG_TTY="$(tty)"
 VER=$(node -p "require('./package.json').version")
 TAG="v$VER"
 
