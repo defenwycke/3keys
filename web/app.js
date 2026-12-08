@@ -588,7 +588,7 @@ const CREATE = {
     ${S.c.diceOnly ? '' : '<button class="ghost" data-act="skipRolls">Skip: device randomness only</button>'}</div>`,
 
   words: () => `
-    <h2>Write these 12 words on the <span class="k${S.c.k + 1}">${KEYCOL[S.c.k]} card, Key ${S.c.k + 1}</span></h2>
+    <h2>Write these 12 words on the <span class="kchip k${S.c.k + 1}">${KEYCOL[S.c.k]}</span> card, Key ${S.c.k + 1}</h2>
     ${!S.c.single ? `<p class="panel">The ${KEYCOL[S.c.k]} card with the big <b>${S.c.k + 1}</b>, wallet <b class="mono">${V.walletFingerprint(S.map)}</b> and Key ID <b class="mono">${esc(S.c.keys[S.c.k].fingerprint.toString(16).padStart(8, '0'))}</b>. Check all three before you write: a card from an earlier try looks the same but belongs to another vault.</p>` : ''}
     <p>By hand, in order. Never photograph them or type them anywhere else.</p>
     <div class="words mono nosel">${S.c.words.split(' ').map((w, i) => `<div><span>${i + 1}</span>${esc(w)}</div>`).join('')}</div>
@@ -728,9 +728,10 @@ const netWord = () => (S.net === 'mainnet' ? 'REAL BITCOIN' : 'PRACTICE COINS ON
 // Printed on the papers an heir or a stranger reads: the scam that works is "3keys support" asking for words.
 const NO_SUPPORT = () => `<p class="nosupport"><b>3keys has no support desk, no app and no staff.</b> Nobody genuine will ever ask for your words or passphrases, including anyone saying they are from 3keys. The online helper never asks for them. 3keys is at github.com/defenwycke/3keys: check the file against SHA256SUMS there. This kit was made with 3keys v${__VERSION__}.</p>`;
 
-// Key colours, the same on screen and on paper: Key 1 orange, Key 2 blue, Key 3 green.
+// Key colours, the printer's own inks, the same on screen and on paper: Key 1 cyan, Key 2 magenta, Key 3 yellow.
+// The colour is a fill or a thick border behind black text: yellow text would not read.
 // Every coloured mark also carries the key's number, so a black-and-white print still reads.
-const KEYCOL = ['orange', 'blue', 'green'];
+const KEYCOL = ['cyan', 'magenta', 'yellow'];
 // A numbered step badge: the same 1–6 as the "Start here" page, so each paper says which step it belongs to.
 const stepHead = (n, text) => `<div class="stephead"><span class="badge">${n}</span>${text}</div>`;
 
@@ -761,7 +762,7 @@ function startSheet(map) {
     <h1>Start here</h1>
     <p class="lead">Your vault is <b>3 key cards</b>. <b>Any 2</b> of them open it. Follow the numbers 1 to 6 in order. Every paper in this kit says which number it belongs to, and each key has its own colour.</p>
     <div class="steps">
-      ${step(1, 'Cut out the 3 key cards', 'Cut around each coloured card. Key 1 is orange, Key 2 blue, Key 3 green.')}
+      ${step(1, 'Cut out the 3 key cards', 'Cut around each coloured card. Key 1 is cyan (light blue), Key 2 magenta (pink), Key 3 yellow.')}
       ${step(2, S.printed ? 'The words are already printed on each card' : 'Write each key\'s 12 words onto its own card',
         S.printed ? 'This is a practice kit: the words are printed for you. In a real vault you write them by hand.'
         : `The screen shows one key at a time, in its colour. Same number, same colour, same card.${hp ? ' Its passphrase goes in the passphrase letter, never on the card.' : ''}`)}
