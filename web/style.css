@@ -166,7 +166,7 @@ a.brand { color: var(--ink); text-decoration: none; }
 .start .starthead { display: flex; justify-content: space-between; align-items: center; font-weight: 800; letter-spacing: 0.12em; font-size: 9.5pt; }
 .start .lead { font-size: 12pt; margin: 0 0 0.14in; }
 .start .steps { display: flex; flex-direction: column; }
-.start .st { display: flex; gap: 0.14in; position: relative; padding-bottom: 0.16in; }
+.start .st { display: flex; gap: 0.14in; position: relative; padding-bottom: 0.13in; }
 .start .st:not(:last-child)::before { content: ""; position: absolute; left: 0.17in; top: 0.36in; bottom: 0.02in; width: 2px; background: #1c1917; }
 .start .st .badge { width: 0.36in; height: 0.36in; border-radius: 50%; font-size: 13pt; }
 .start .st b { font-size: 12.5pt; }
@@ -201,7 +201,7 @@ a.brand { color: var(--ink); text-decoration: none; }
 .kcard .goes { margin-top: auto; text-align: center; font-weight: 800; font-size: 10pt; color: #1c1917; background: var(--kc); border: 2px solid #1c1917; padding: 0.03in 0.08in; }
 
 /* Receive cards: 20 to a sheet, 4 x 5 */
-.rgrid { display: grid; grid-template-columns: repeat(4, 1.8in); grid-auto-rows: 1.84in; border-top: 1px dashed #78716c; border-left: 1px dashed #78716c; }
+.rgrid { display: grid; grid-template-columns: repeat(4, 1.8in); grid-auto-rows: 1.78in; border-top: 1px dashed #78716c; border-left: 1px dashed #78716c; }
 .rcard { border: 0; border-right: 1px dashed #78716c; border-bottom: 1px dashed #78716c; box-sizing: border-box; padding: 0.07in 0.08in; display: flex; flex-direction: column; align-items: center; gap: 0.02in; }
 .rcard .head { width: 100%; display: flex; justify-content: space-between; align-items: center; font-weight: 800; }
 .rcard .n { font-size: 13pt; }
@@ -268,10 +268,10 @@ h2 .kchip { display: inline-block; width: auto; padding: 0 8px; font-size: 0.9em
 .spendsheet .tip { padding: 8pt 12pt; margin: 8pt 0; }
 .spendsheet .tip p { margin: 0; font-size: 10.5pt; }
 /* Check-your-balance sheet: one big QR and dead-simple steps. */
-.balbig { display: flex; gap: 0.35in; align-items: flex-start; margin-top: 10pt; }
-.balsheet .q { width: 2.6in; flex: none; text-align: center; color: #000; }
+.balbig { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14pt; margin-top: 22pt; }
+.balsheet .q { width: 3.1in; text-align: center; color: #000; }
 .balsheet .q svg { width: 100%; height: auto; }
-.balsteps { flex: 1; min-width: 0; }
+.balsteps { max-width: 5.2in; text-align: left; }
 .balsteps ol { font-size: 12pt; line-height: 1.5; margin: 0 0 8pt; padding-left: 1.1em; }
 .balsteps li { margin-bottom: 7pt; }
 .balsteps p { font-size: 10.5pt; }
@@ -297,7 +297,7 @@ h2 .kchip { display: inline-block; width: auto; padding: 0 8px; font-size: 0.9em
 .cover .covid span { font-size: 9pt; letter-spacing: 0.12em; color: #78716c; text-transform: uppercase; }
 .cover .covid b { font-size: 21pt; letter-spacing: 0.16em; }
 .cover .covmade { font-size: 9.5pt; color: #57534e; margin: 7pt 0 0; }
-.cover .vaultpic { max-width: 440px; margin: 2pt auto 6pt; }
+.cover .vaultpic { max-width: 415px; margin: 2pt auto 6pt; }
 .cover .covbody { display: grid; grid-template-columns: 1.3fr 1fr; gap: 0.42in; padding: 10pt 0 0; }
 .cover .covbody h3 { font-size: 11pt; margin: 11pt 0 5pt; }
 .cover .covwhat > p { font-size: 10.5pt; margin: 0; }
