@@ -71,7 +71,7 @@ check('printing the key cards is allowed online (no words on screen)', await pag
 await page.click('[data-act=printDoc][data-doc=keys]');
 const kq = await page.$$eval('#print .kcard', (cs) => cs.map((c) => ({ qr: !!c.querySelector('svg:not(.plogo)'), words: c.querySelectorAll('.lines b').length, text: c.textContent })));
 check('key cards: 3, each with the wallet map QR and 12 empty lines', kq.length === 3 && kq.every((c) => c.qr && c.words === 0 && c.text.includes('NOT THE KEY')));
-check('extra safe: the passphrase letter prints with the key cards, wallet filled in', /Passphrase letter · wallet [0-9A-F]{8} · copy 1 of 2/.test(await page.textContent('#print')));
+check('extra safe: the passphrase letter prints with the key cards, wallet filled in', /Wallet [0-9A-F]{8} — copy 1 of 2/.test(await page.textContent('#print')));
 const keyCardQr = await scanFirst('#print .kcard svg:not(.plogo)');
 const keyIds = await page.$$eval('#print .kcard .foot', (fs) => fs.map((f) => /Key ID (\w{8})/.exec(f.textContent)?.[1]));
 check('printing does not leave the pages on screen', !(await page.isVisible('#print .kcard')));
@@ -118,11 +118,11 @@ const named = await page.textContent('#print');
 check('vault name printed next to the fingerprint (escaped)', named.includes(`Vault <A> · ${V.walletFingerprint(map)}`) && !(await page.$('#print a')));
 const d = new Date(); const today = `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`;
 // The letter was printed blank with the blank key cards and filled in then: the kit must not print a second blank one.
-check('kit leaves out the passphrase letter printed at the start, and says to seal that one', !named.includes('Passphrase letter ·') && (await page.textContent('#app')).includes('Seal those'));
+check('kit leaves out the passphrase letter printed at the start, and says to seal that one', !named.includes('copy 1 of 2') && (await page.textContent('#app')).includes('Seal those'));
 await page.click('[data-act=printDoc][data-doc=letter]');
 const letter = await page.textContent('#print');
-check('the letter alone still prints, with the wallet on it', letter.includes(`Passphrase letter · wallet Vault <A> · ${V.walletFingerprint(map)}`));
-check('vault birthday: set-up date on the map sheet and in the recovery guide', named.includes(`Set up on${today}`) && named.includes('When it was made'), today);
+check('the letter alone still prints, with the wallet on it', letter.includes(`Wallet Vault <A> · ${V.walletFingerprint(map)} — copy 1 of 2`));
+check('vault birthday: set-up date on the map sheet and in the recovery guide', named.includes(`Set up on${today}`) && named.includes('A recovery wallet that asks for a start date'), today);
 check('printed papers say practice coins, and that nobody genuine asks for words', named.includes('PRACTICE COINS ONLY') && named.includes('no support desk'));
 check('the passphrase letter prints in 2 copies', letter.includes('copy 1 of 2') && letter.includes('copy 2 of 2'));
 await page.click('[data-act=printDoc][data-doc=all]');
