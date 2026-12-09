@@ -398,7 +398,7 @@ const VIEWS = {
       <h2>Then</h2>
       <ul>
         <li><b>Hide the cards.</b> Put each key card in a different location, write the locations on the map sheet, and never keep two together.</li>
-        <li><b>Test it with a small amount</b> before you save: send a little to receive card #1. On the online helper, Find deposits and choose <b>Move within this vault</b>: it goes to the next receive card, signed here with 2 cards. Once it shows on that card, your vault works on the real network.</li>
+        <li><b>Test it with a small amount</b> before you save: send a little to receive card #1. On the online helper's <b>Prepare sweep</b> tab, Find deposits and choose <b>Move within this vault</b>: it goes to the next receive card, signed here with 2 cards. Once it shows on that card, your vault works on the real network.</li>
       </ul>` : done === 2 ? `<p class="ok">Two cards proven: enough to sweep. Check the third too: the receive cards print once all 3 pass.</p>` : ''}
       ${done && done < 3 && S.multi && S.made === k.map ? `<div class="panel">
         <p><b>Each card on its own device?</b> Then check only this device's card here, and the others on their own devices, each against a printed wallet map card. Once every card has passed:</p>
@@ -524,7 +524,7 @@ const VIEWS = {
       <h2>Signed by keys ${w.signedBy.join(' and ')}</h2>
       ${w.selfCard ? `<p><b>After it confirms,</b> the vault holds one deposit, on receive card #${w.selfCard}: tick that card off. The vault is not empty: keep every key card.</p>` : ''}
       <p>Take this to the online helper: <b>Broadcast</b>. It holds no secrets, and it can only send to the address above.</p>
-      ${w.selfCard ? '' : `<p><b>Before you call the vault empty,</b> look in <b>your own wallet</b>: the amount above must have arrived there. Then write "Swept on" on your map sheet and destroy the unused receive cards. Keep the key cards until nothing more has arrived for a year: someone may still pay an old receive card. If the online helper or the PSBT left some deposits out, the vault is not empty at all: run Find deposits again.</p>`}
+      ${w.selfCard ? '' : `<p><b>Before you call the vault empty,</b> look in <b>your own wallet</b>: the amount above must have arrived there. Then write "Swept on" on your map sheet and destroy the unused receive cards. Keep the key cards until nothing more has arrived for a year: someone may still pay an old receive card. If the online helper or the PSBT left some deposits out, the vault is not empty at all: check the balance again.</p>`}
       <p class="muted"><b>Keep this signed transaction</b> (Save as file) until it confirms. If it does not confirm because fees rose, the helper's <b>Raise fee</b> makes a new sweep code from it, or from the sweep code. Sign that here with any 2 cards: it replaces this one.</p>
       ${qrBlock(w.hex)}
       <textarea id="hex" class="mono" readonly style="min-height:120px">${esc(w.hex)}</textarea>
@@ -956,7 +956,7 @@ function mapSheet(map) {
     <h3>To open the vault</h3>
     <div class="abcd">
       <div><span>A</span><b>Collect any 2 key cards</b>${hp ? ' and the passphrase letter' : ''}. Any two colours work.${hp ? '' : ' This vault has <b>no passphrases</b>: the words are enough.'}</div>
-      <div><span>B</span><b>Online:</b> 3keys online helper. Scan the QR above, Find deposits, enter your own wallet's address.</div>
+      <div><span>B</span><b>Online:</b> 3keys online helper → <b>Prepare sweep</b>. Scan the QR above, Find deposits, enter your own wallet's address.</div>
       <div><span>C</span><b>Airplane mode:</b> 3keys → Sweep. Enter any 2 cards' words${hp ? ' and passphrases' : ''} to sign — safer, the second on another offline device, so no device sees two keys.</div>
       <div><span>D</span><b>Online again:</b> send it. Check the money arrived in your own wallet.</div>
     </div>
@@ -1041,7 +1041,7 @@ function guideSheet(map) {
     <h3>With 3keys</h3>
     <ol>
       <li>Get 3keys from github.com/defenwycke/3keys and check it against SHA256SUMS there.</li>
-      <li><b>Online helper</b> (3keys-online.html, on any online device): scan ${mapOnline()}, tap Find deposits, enter the address of your own wallet and make a sweep code.</li>
+      <li><b>Online helper</b> (3keys-online.html, on any online device): go to <b>Prepare sweep</b>, scan ${mapOnline()}, tap Find deposits, enter the address of your own wallet and make a sweep code.</li>
       <li><b>3keys page, in airplane mode:</b> Sweep, scan or open the sweep code, check the address, then enter any 2 key cards${hasPassphrases() ? ' and their passphrases' : ' (no passphrases: leave that field empty)'}. It gives you a signed transaction. Safer: after the first card, choose "sign the second card on another offline device" and finish there, so no device sees 2 keys. A PSBT from Sparrow or another wallet can be used in place of the sweep code.</li>
       <li><b>Online helper again:</b> Broadcast. Then check the money arrived in your own wallet.</li>
     </ol>

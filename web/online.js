@@ -145,7 +145,7 @@ function broadcast() {
     <label for="hexfile" style="font-weight:400">or open the signed sweep file</label>
     <input id="hexfile" type="file" accept=".txt,text/plain">
     <div class="row"><button data-act="send">Broadcast</button></div>
-    ${S.txid ? `<p class="ok">Sent. Transaction id:</p><p class="mono addr">${esc(S.txid)}</p><p><b>Check it in your own wallet:</b> the amount must arrive there. This server could be lying, so its word is not enough. Once it has arrived, run <b>Find deposits</b> again (with another server if you can): it must show nothing left. Then write "Swept on" on your map sheet. Keep the key cards until nothing more has arrived for a year. If it stays unconfirmed because fees rose, use <b>Raise fee</b>.</p>` : ''}
+    ${S.txid ? `<p class="ok">Sent. Transaction id:</p><p class="mono addr">${esc(S.txid)}</p><p><b>Check it in your own wallet:</b> the amount must arrive there. This server could be lying, so its word is not enough. Once it has arrived, tap <b>Check balance</b> again (with another server if you can): it must show nothing left. Then write "Swept on" on your map sheet. Keep the key cards until nothing more has arrived for a year. If it stays unconfirmed because fees rose, use <b>Raise fee</b>.</p>` : ''}
   </div>`;
 }
 
