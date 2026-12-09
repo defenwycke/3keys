@@ -14,11 +14,12 @@ p { margin: 8px 0; }
 .warn { border-color: var(--accent); }
 .muted { color: var(--muted); font-size: 14px; }
 .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 14px; }
-button { font: inherit; font-weight: 600; min-height: 44px; padding: 8px 18px; border: 2px solid var(--ink); background: var(--ink); color: #fff; cursor: pointer; }
+button { font: inherit; font-weight: 600; min-height: 44px; padding: 8px 18px; border: 2px solid #e07c0a; background: #f7931a; color: #1c1917; cursor: pointer; }
 button.ghost { background: #fff; color: var(--ink); }
+.dice button, .wp-tabs button, .wp-sugg button, .items button, .undo button { background: var(--ink); color: #fff; border-color: var(--ink); }
 button:disabled { opacity: 0.4; cursor: not-allowed; }
 button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-.menu { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin-top: 18px; }
+.menu { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 18px; }
 .menu button { text-align: left; padding: 16px; min-height: 88px; }
 .menu button small { display: block; font-weight: 400; opacity: 0.85; margin-top: 4px; }
 label { font-weight: 600; display: block; margin: 12px 0 4px; }
@@ -73,7 +74,7 @@ td, th { border-bottom: 1px solid var(--line); padding: 6px 4px; text-align: lef
 .mono, code { overflow-wrap: anywhere; }
 /* Words: number and word stay on one line; 2 columns on phones so 8-letter words fit. */
 .words div { white-space: nowrap; overflow: hidden; text-overflow: clip; }
-@media (max-width: 560px) { .panel { padding: 16px; } .words { gap: 6px 10px; } .words div { font-size: 15px; } .words span { width: 1.6em; font-size: 12px; } }
+@media (max-width: 560px) { .menu { grid-template-columns: 1fr; } .panel { padding: 16px; } .words { gap: 6px 10px; } .words div { font-size: 15px; } .words span { width: 1.6em; font-size: 12px; } }
 .bars { display: grid; gap: 3px; margin: 4px 0 6px; max-width: 420px; }
 .bars div { display: grid; grid-template-columns: 1.4em minmax(0, 1fr) 2.4em; align-items: center; gap: 8px; font-size: 13px; }
 .bars i { display: block; height: 10px; background: var(--ink); min-width: 2px; }
@@ -140,7 +141,7 @@ a.brand { color: var(--ink); text-decoration: none; }
 /* Passphrase fields: hidden like a password, but not a password field, so no browser offers to save it. */
 .secret { -webkit-text-security: disc; text-security: disc; }
 /* /3keys/next/ only: a development build is never mistaken for a signed release. */
-.devbuild { background: #b91c1c; color: #fff; padding: 8px 12px; font-size: 14px; }
+.devbuild { background: #b91c1c; color: #fff; padding: 8px 12px; font-size: 14px; margin-bottom: 16px; }
 
 /* ---------- printed kit, beginner layout (09.12) ----------
    Fits A4 and Letter at 0.5in margins: 7.2in x 9.9in per sheet. Key colours print with borders and text, not only

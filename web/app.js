@@ -156,7 +156,7 @@ const VIEWS = {
       <ul>
         <li>A device that stays offline while you make the keys: an old phone, a guest profile you remove afterwards, or a computer started from a Tails USB stick.</li>
         <li>A printer. The wallet map is a long code that is printed, not copied by hand: it is on the printed key cards.</li>
-        <li>3 safe places, far enough apart that one fire or burglary only reaches one: for example home, a family member, a bank box.</li>
+        <li>3 safe locations, far enough apart that one fire or burglary only reaches one: for example home, a family member, a bank box.</li>
         <li>About 20 minutes.</li>
       </ul>
     </div>
@@ -167,7 +167,7 @@ const VIEWS = {
         <li><b>Print the kit:</b> map sheet and recovery guide.</li>
         <li><b>Check your cards.</b> Scan the QR on a printed key card, then enter each card's words. The page proves each card opens this vault. Then the receive cards print.</li>
         <li><b>Test it with a small amount.</b> Send a little to receive card #1, then move it to the next card with 2 key cards (the online helper's <b>Move within this vault</b>). That proves your cards can really spend, on the real network, before you trust the vault with savings.</li>
-        <li><b>Hide the 3 key cards</b> in 3 different places.</li>
+        <li><b>Hide the 3 key cards</b> in 3 different locations.</li>
         <li><b>Fill it.</b> Send bitcoin to receive card #1, tick it, and next time use #2.</li>
         <li><b>Open it once, when you need it.</b> With any 2 key cards, sweep everything to your own wallet. The vault is then empty and retired. To save again, make a new one.</li>
       </ol>
@@ -176,7 +176,7 @@ const VIEWS = {
       <h2>The rules that keep it safe</h2>
       <ul>
         <li>Never photograph the words, type them into a website, or keep them on a phone or in the cloud.</li>
-        <li>Never keep 2 key cards in the same place.</li>
+        <li>Never keep 2 key cards in the same location.</li>
         <li>Nobody genuine will ever ask for your words. Anyone who does is a thief.</li>
         <li>Losing 1 card is fine: sweep with the other 2 into a new vault, soon.</li>
         <li>Fewer, larger deposits are cheaper to sweep: every deposit adds to the fee of opening the vault.</li>
@@ -379,7 +379,7 @@ const VIEWS = {
       : `<div class="row"><button data-act="printDoc" data-doc="receive">Print receive cards #1–20</button></div>`}
       <h2>Then</h2>
       <ol>
-        <li><b>Step 4:</b> put each key card in a different place, and write the places on the map sheet.</li>
+        <li><b>Step 4:</b> put each key card in a different location, and write the locations on the map sheet.</li>
         <li><b>Test it with a small amount</b> before you save: send a little to receive card #1. On the online helper, Find deposits and choose <b>Move within this vault</b>: it goes to the next receive card, signed here with 2 cards. Once it shows on that card, your vault works on the real network.</li>
       </ol>` : done === 2 ? `<p class="ok">Two cards proven: enough to sweep. Check the third too: the receive cards print once all 3 pass.</p>` : ''}
       ${done && done < 3 && S.multi && S.made === k.map ? `<div class="panel">
@@ -553,7 +553,7 @@ const CREATE = {
     return `
     <h1>How do you want to make your vault?</h1>
     <div class="menu">
-      <button data-act="mode" data-m="quick">Quick<small>Roll a die 50 times, once for the whole vault (about a minute). No passphrases: nothing to remember. You copy 12 words onto each card. Any 2 cards can spend, so keep them in 3 different places.</small></button>
+      <button data-act="mode" data-m="quick">Quick<small>Roll a die 50 times, once for the whole vault (about a minute). No passphrases: nothing to remember. You copy 12 words onto each card. Any 2 cards can spend, so keep them in 3 different locations.</small></button>
       <button class="ghost" data-act="mode" data-m="safe">Extra safe<small>Roll dice for each key and add a passphrase to each card. A thief needs 2 cards and their passphrases.</small></button>
       <button class="ghost" data-act="mode" data-m="printed" ${real ? 'disabled' : ''}>Printed practice kit<small>Everything made and printed for you, words included, to learn how it works. ${real ? 'Practice coins only: choose Testnet / Signet on the home screen.' : 'Practice coins only.'}</small></button>
     </div>
@@ -746,7 +746,7 @@ const NO_SUPPORT = () => `<p class="nosupport"><b>3keys has no support desk, no 
 // Every coloured mark also carries the key's number, so a black-and-white print still reads.
 const KEYCOL = ['cyan', 'magenta', 'yellow'];
 // On screen, the same 6 steps as the printed Start here page. now: the step this screen is.
-const JOURNEY = ['Cut', 'Write', 'Check', 'Places', 'Receive', 'Map'];
+const JOURNEY = ['Cut', 'Write', 'Check', 'Locations', 'Receive', 'Map'];
 const journey = (now) => `<ol class="journey" aria-label="Step ${now} of 6">${JOURNEY.map((t, i) => `<li class="${i + 1 < now ? 'done' : i + 1 === now ? 'now' : ''}"><i>${i + 1 < now ? '✓' : i + 1}</i>${t}</li>`).join('')}</ol>`;
 // A numbered step badge: the same 1–6 as the "Start here" page, so each paper says which step it belongs to.
 const stepHead = (n, text) => `<div class="stephead"><span class="badge">${n}</span>${text}</div>`;
@@ -772,7 +772,7 @@ function startSheet(map) {
   const hp = S.printed ? false : (S.c?.single || S.keysWithMap === false) ? S.mode !== 'quick' : hasPassphrases();
   const sep = S.keysWithMap === false || (!map && !S.printed);
   const step = (n, title, body = '', extra = '') => `<div class="st"><span class="badge">${n}</span><div><b>${title}</b>${body ? `<p>${body}</p>` : ''}${extra}</div></div>`;
-  const lanes = [1, 2, 3].map((n) => `<div class="lane k${n}"><span class="kchip">KEY ${n}</span><span class="arrow">→</span><span class="place">Place ${n}: ____________________________</span></div>`).join('');
+  const lanes = [1, 2, 3].map((n) => `<div class="lane k${n}"><span class="kchip">KEY ${n}</span><span class="arrow">→</span><span class="place">Location ${n}: ____________________________</span></div>`).join('');
   return `<div class="sheet doc start">
     <div class="starthead"><span>${wordmark('plogo')}${fp ? ` · wallet ${fp}` : ''}</span><span class="netw">${netWord()}</span></div>
     <h1>Start here</h1>
@@ -783,7 +783,7 @@ function startSheet(map) {
         S.printed ? 'This is a practice kit: the words are printed for you. In a real vault you write them by hand.'
         : `The screen shows one key at a time, in its colour. Same number, same colour, same card.${hp ? ' Its passphrase goes in the passphrase letter, never on the card.' : ''}`)}
       ${step(3, 'Check the cards', `Still offline, tap "Check my cards" and enter each card. All 3 must say "opens this vault". ${S.printed ? '' : 'Then print the receive cards.'}`)}
-      ${step(4, 'Put each key card in a different place', 'Write the places here and on the map sheet. Never keep 2 cards in one place.', `<div class="lanes">${lanes}</div>`)}
+      ${step(4, 'Put each key card in a different location', 'Write the locations here and on the map sheet. Never keep 2 cards in one location.', `<div class="lanes">${lanes}</div>`)}
       ${step(5, 'To receive bitcoin, give out one receive card', 'Each receive card is for one payment. Tick its box once it has been paid. Receive cards are not secret.')}
       ${step(6, 'Keep the map sheet with your will, away from the key cards', `It says where everything is and how to open the vault. It can never spend.${sep ? ' Keep each wallet map card with its key card.' : ''}${hp ? ' Seal the passphrase letter away from every key card.' : ''}`)}
     </div>
@@ -815,7 +815,7 @@ function keySheets({ words = null, passphrase = true, map = null } = {}) {
       <div class="side">
         ${map ? `<div class="q">${code}</div><div class="qlab">WALLET MAP · NOT THE KEY</div><div class="qsub">The key is the 12 words. Never pay to this QR. Online device? Scan the map sheet.</div>`
           : `<div class="qsub">Keep the <b>wallet map card</b> for Key ${n} with this card.</div>`}
-        <div class="goes">Goes to place ${n}</div>
+        <div class="goes">Goes to location ${n}</div>
       </div>
     </div>`;
   return `<div class="sheet">
@@ -859,7 +859,7 @@ function passLetter(map) {
     <p class="netw">${netWord()}</p>
     <p><b>Secret.</b> Seal this letter and keep it where <b>no key card</b> is kept: with a solicitor, with your will, or in a separate safe box. The passphrases alone open nothing. With 2 key cards, they open the vault.</p>
     <div class="lines">${line('Key 1 passphrase')}${line('Key 2 passphrase')}${line('Key 3 passphrase')}</div>
-    <p>Write each passphrase <b>exactly</b>: ${S.passOwn ? 'every capital, space and dash counts. Ones 3keys made are 6 words, lower case, joined by "-"; one you chose yourself is written exactly as you typed it.' : 'as the page showed it, 6 words, all lower case, joined by "-" (like <span class="mono">apple-river-…</span>).'} Each one only works with its own key card. Fill in <b>both copies</b> and seal them in <b>two different places</b>, neither of them holding a key card.</p>
+    <p>Write each passphrase <b>exactly</b>: ${S.passOwn ? 'every capital, space and dash counts. Ones 3keys made are 6 words, lower case, joined by "-"; one you chose yourself is written exactly as you typed it.' : 'as the page showed it, 6 words, all lower case, joined by "-" (like <span class="mono">apple-river-…</span>).'} Each one only works with its own key card. Fill in <b>both copies</b> and seal them in <b>two different locations</b>, neither of them holding a key card.</p>
     <h3>For whoever opens this letter</h3>
     <p>You also need 2 of the 3 key cards and the wallet map (${mapWhere()}). The map sheet says where they are, and the recovery guide says what to do.</p>
     ${NO_SUPPORT()}
