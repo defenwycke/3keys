@@ -282,6 +282,18 @@ h2 .kchip { display: inline-block; width: auto; padding: 0 8px; font-size: 0.9em
 .journey li.done i { background: #f7931a; border-color: #f7931a; color: #1c1917; }
 .journey li.now { color: var(--ink); font-weight: 700; }
 .journey li.now i { background: var(--ink); border-color: var(--ink); color: #fff; }
+/* ---------- title page ---------- */
+.title { min-height: 9.3in; display: flex; align-items: center; justify-content: center; }
+.title .titleinner { text-align: center; max-width: 5.5in; }
+.title .titlemark { margin-bottom: 0.9in; }
+.title .tlogo { width: 112px; height: 103px; display: block; margin: 0 auto 14px; }
+.title .titleword { font-weight: 800; font-size: 30pt; letter-spacing: 0.04em; }
+.title .titleword .b3 { color: #f7931a; }
+.title .titlelabel { font-size: 12pt; letter-spacing: 0.18em; text-transform: uppercase; color: #78716c; margin: 0 0 8pt; }
+.title .titlename { font-size: 34pt; line-height: 1.05; margin: 0; letter-spacing: 0.02em; }
+.title .titlefp { font-size: 15pt; letter-spacing: 0.16em; color: #44403c; margin: 10pt 0 0; }
+.title .titlenet { margin-top: 0.9in; font-size: 10pt; font-weight: 800; letter-spacing: 0.1em; color: #57534e; }
+
 /* ---------- dossier cover ---------- */
 .cover { display: flex; flex-direction: column; }
 .cover .covtop { display: flex; justify-content: space-between; align-items: center; border-bottom: 2.5px solid #1c1917; padding-bottom: 7pt; }

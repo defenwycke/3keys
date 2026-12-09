@@ -4,7 +4,7 @@ import * as V from '../src/vault.js';
 import encodeQR from 'qr';
 import { scanButton } from './scan.js';
 import { wordPad, refreshPads } from './wordpad.js';
-import { wordmark } from './logo.js';
+import { wordmark, logo } from './logo.js';
 import { qrBlock } from './qrpass.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 
@@ -857,6 +857,24 @@ function vaultDiagram() {
   </svg>`;
 }
 
+// The title page: the front of the dossier. Just the 3keys logo, centred, and what this is — "Bitcoin wallet"
+// with the vault's name or its fingerprint ID. Everything else (what it can do, the contents) is the next page.
+function titleSheet(map) {
+  const fp = map ? V.walletFingerprint(map) : null;
+  const id = S.name ? esc(S.name) : (fp || '________');
+  return `<div class="sheet doc title">
+    <div class="titleinner">
+      <div class="titlemark">${logo('tlogo')}<div class="titleword"><span class="b3">3</span>KEYS</div></div>
+      <div class="titlewallet">
+        <p class="titlelabel">Bitcoin wallet</p>
+        <h1 class="titlename">${id}</h1>
+        ${S.name && fp ? `<p class="titlefp mono">${fp}</p>` : ''}
+      </div>
+      <p class="titlenet">${netWord()}${S.born?.date ? ` · ${esc(S.born.date)}` : ''}</p>
+    </div>
+  </div>`;
+}
+
 // The dossier cover: the first page of the kit. It frames the whole package as one person's vault — what it is,
 // what it can do, and everything inside — with the wallet fingerprint as its identifying mark, and the diagram
 // (the most characteristic thing) on the front where it explains the vault at a glance.
@@ -1191,9 +1209,9 @@ function mapWhere() {
 }
 const EXTRA_DOCS = {
   // One device: the finished key cards, printed once the keys exist and before their words are written on.
-  keys: (map) => coverSheet(map) + startSheet(map) + keySheets({ passphrase: hasPassphrases(), map }) + placeSheet(map) + (hasPassphrases() ? passLetter(map) : ''),
+  keys: (map) => titleSheet(map) + coverSheet(map) + startSheet(map) + keySheets({ passphrase: hasPassphrases(), map }) + placeSheet(map) + (hasPassphrases() ? passLetter(map) : ''),
   keycards: (map) => keySheets({ passphrase: hasPassphrases(), map }),
-  blank: () => coverSheet(null) + startSheet(null) + keySheets({ passphrase: S.mode !== 'quick' }) + placeSheet(null) + (S.mode !== 'quick' ? passLetter(null) : ''),
+  blank: () => titleSheet(null) + coverSheet(null) + startSheet(null) + keySheets({ passphrase: S.mode !== 'quick' }) + placeSheet(null) + (S.mode !== 'quick' ? passLetter(null) : ''),
   filled: (map) => keySheets({ words: S.printed, passphrase: false, map }),
   start: startSheet,
 };
@@ -1210,8 +1228,8 @@ const receiveAllowed = () => !!S.printed || (!!S.map && S.checked === S.map);
 function kitDocs() {
   const { mapcards, letter, receive, ...rest } = DOCS;
   const recv = receiveAllowed() ? [receive] : [];
-  if (S.printed) return [coverSheet, startSheet, EXTRA_DOCS.filled, placeSheet, ...recv, ...Object.values(rest)];
-  return [...(S.startPrinted ? [] : [coverSheet, startSheet]), ...(S.keysWithMap ? [] : [mapcards]), ...(S.startPrinted ? [] : [placeSheet]), ...recv, ...Object.values(rest), ...(letterInKit() ? [letter] : [])];
+  if (S.printed) return [titleSheet, coverSheet, startSheet, EXTRA_DOCS.filled, placeSheet, ...recv, ...Object.values(rest)];
+  return [...(S.startPrinted ? [] : [titleSheet, coverSheet, startSheet]), ...(S.keysWithMap ? [] : [mapcards]), ...(S.startPrinted ? [] : [placeSheet]), ...recv, ...Object.values(rest), ...(letterInKit() ? [letter] : [])];
 }
 
 function printDoc(doc) {
