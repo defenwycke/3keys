@@ -302,9 +302,11 @@ export function decodeSweepCode(text) {
   if (parts[0] !== '3KSWEEP2') throw new Error('not a 3keys sweep code');
   const f = {};
   for (const p of parts.slice(1)) {
-    const k = p.slice(0, p.indexOf('='));
+    const eq = p.indexOf('=');
+    if (eq < 0) throw new Error('sweep code: malformed field');
+    const k = p.slice(0, eq);
     if (k in f) throw new Error('sweep code: repeated field ' + k);
-    f[k] = p.slice(p.indexOf('=') + 1);
+    f[k] = p.slice(eq + 1);
   }
   if (!NETWORKS[f.net]) throw new Error('sweep code: unknown network');
   if (!/^[0-9A-F]{8}$/.test(f.wallet || '')) throw new Error('sweep code: bad wallet fingerprint');

@@ -703,10 +703,13 @@ function sweepWarnings(info) {
   let feeHigh = Number(info.fee) * 20 > Number(info.total) || rate > 200;
   if (Number(info.fee) * 20 > Number(info.total)) feeWarn = `The fee is ${((100 * Number(info.fee)) / Number(info.total)).toFixed(1)}% of what is swept. Make sure that is what you want: the online helper can leave small deposits out.`;
   if (rate > 200) feeWarn += ` The fee rate is very high (${rate.toFixed(0)} sat/vB). Make a new sweep code with a lower fee unless you are sure.`;
-  // This device's clock gives a rough block height (block 840,000 on 20.04.2024, ~10 min a block).
-  // More than about a day ahead: a server lied about the height. Accepting it must be a deliberate tick.
-  if (S.net === 'mainnet' && info.lockTime > 840000 + (Date.now() / 1000 - 1713571767) / 600 + 300) {
-    feeWarn += ` This sweep cannot be mined before block ${info.lockTime.toLocaleString('en')}, which looks like the future (check this device's date). Make a new sweep code with another server unless you are sure.`;
+  // This device's clock gives a rough MAINNET block height (block 840,000 on 20.04.2024, ~10 min a block).
+  // On mainnet, more than ~a day ahead means a server lied about the height. The clock does not map to the other
+  // networks' heights, so there flag only a height implausibly far ahead of any real chain (all are well under 10M).
+  // Either way a far-future lock-time can never be mined, so accepting it must be a deliberate tick.
+  const plausibleHeight = S.net === 'mainnet' ? 840000 + (Date.now() / 1000 - 1713571767) / 600 + 300 : 10000000;
+  if (info.lockTime > plausibleHeight) {
+    feeWarn += ` This sweep cannot be mined before block ${info.lockTime.toLocaleString('en')}, which looks implausibly far in the future (check this device's date). Make a new sweep code with another server unless you are sure.`;
     feeHigh = true;
   }
   return { feeWarn, feeHigh };
