@@ -65,9 +65,9 @@ function prepare() {
   return `<div class="panel">
     ${serverFields()}
     <label for="map">Wallet map</label>
-    <textarea id="map" class="mono" placeholder="wsh(sortedmulti(2,…))#…">${esc(S.map)}</textarea>
+    <textarea id="map" class="mono" placeholder="Scan the map sheet QR to fill this in">${esc(S.map)}</textarea>
         ${scanButton('map')}
-    <label for="batch">Receive batches printed</label>
+    <label for="batch">Sets of 20 receive cards you have printed</label>
     <input id="batch" type="number" min="1" max="50" value="${S.batch}">
     <div class="row"><button data-act="find">Find deposits</button></div>
   </div>
@@ -131,7 +131,7 @@ function bump() {
     <textarea id="oldcode" class="mono" style="min-height:100px">${esc(S.oldCode || S.code || S.sentHex || '')}</textarea>
         ${scanButton('oldcode')}
     <label for="bumpmap">Wallet map <span class="muted">(needed only for a signed transaction)</span></label>
-    <textarea id="bumpmap" class="mono" placeholder="wsh(sortedmulti(2,…))#…">${esc(S.map || '')}</textarea>
+    <textarea id="bumpmap" class="mono" placeholder="Scan the map sheet QR to fill this in">${esc(S.map || '')}</textarea>
         ${scanButton('bumpmap')}
     <label for="bumpfee">New fee rate (sat/vB)</label>
     <input id="bumpfee" type="number" min="1" step="0.1" value="${S.bumpRate ?? ''}">

@@ -68,7 +68,7 @@ function shell(body) {
   ${__CHANNEL__ === 'next' ? '<div class="devbuild"><b>Development build, not a signed release.</b> For testing only, never for real bitcoin. The signed release is at defenwycke.github.io/3keys/</div>' : ''}
   <div class="bar">
     <a href="#" class="brand" data-act="home" aria-label="3keys home">${wordmark()} <span class="ver">v${__VERSION__}</span></a>
-    <span class="status ${online ? 'on' : 'off'}">${online ? 'ONLINE: turn on airplane mode' : 'OFFLINE'}</span>
+    ${online ? '<a href="#" data-act="goAbout" class="status on">ONLINE: turn on airplane mode</a>' : '<span class="status off">OFFLINE</span>'}
   </div>
   <div class="strip"><span><b>Experimental, not yet reviewed:</b> practice coins only, no real bitcoin yet.</span>
   ${NET_SCREENS.includes(S.screen) && !loaded() ? `<span class="netpick"><label for="net">Network</label><select id="net">${Object.keys(NET_LABEL).map((n) => `<option value="${n}" ${n === S.net ? 'selected' : ''}>${esc(NET_LABEL[n])}</option>`).join('')}</select></span>` : `<span>${esc(NET_LABEL[S.net])}</span>`}</div>
@@ -301,7 +301,7 @@ const VIEWS = {
     return `${S.printed ? '' : journey(3)}
     <h1>Your vault is ready</h1>
     <div class="panel">
-      <p>Wallet fingerprint, printed on every paper.${S.keysWithMap ? '' : ' Write it on each key card too:'}</p>
+      <p>Wallet fingerprint <span class="muted">(a short ID, so you can tell this vault's papers apart)</span>, printed on every paper.${S.keysWithMap ? '' : ' Write it on each key card too:'}</p>
       <p class="fp mono">${fp}</p>
       ${S.printed
         ? '<p class="bad">Practice kit: the words are printed on the key cards. Anyone holding 2 of them can spend. Practice coins only.</p>'
@@ -361,7 +361,7 @@ const VIEWS = {
         ${scanButton('map')}
         <p class="muted">Or a wallet map card. Reading it from paper proves the map you will rely on is printed and correct: with 2 key cards but no wallet map, a vault cannot be opened.</p>
         <label for="map">The wallet map <span class="muted">(fills in when you scan)</span></label>
-        <textarea id="map" class="mono" placeholder="wsh(sortedmulti(2,…))#…"></textarea>
+        <textarea id="map" class="mono" placeholder="Scan the map sheet QR to fill this in"></textarea>
         <label for="mapfp">No camera? Paste or type the wallet map from the recovery guide, then type the wallet fingerprint printed on the card</label>
         <input id="mapfp" class="mono" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" placeholder="8 characters" style="max-width:14em">
         <div class="row"><button data-act="loadMap">Load</button><button class="ghost" data-act="home">Back</button></div>
@@ -426,7 +426,7 @@ const VIEWS = {
     <h1>More receive cards</h1>
     <div class="panel">
       <label for="map">Wallet map</label>
-      <textarea id="map" class="mono" placeholder="wsh(sortedmulti(2,…))#…" autofocus>${esc(S.map || '')}</textarea>
+      <textarea id="map" class="mono" placeholder="Scan the map sheet QR to fill this in" autofocus>${esc(S.map || '')}</textarea>
         ${scanButton('map')}
       <label for="batch">Batch</label>
       <select id="batch"><option value="">Choose the next batch…</option>${[2, 3, 4, 5, 6, 7, 8, 9, 10].map((b) => `<option value="${b}">Batch ${b}: cards #${(b - 1) * 20 + 1}–${b * 20}</option>`).join('')}</select>
@@ -443,7 +443,7 @@ const VIEWS = {
       <p>Step 2 of 3. Step 1 happened on the online helper, which gave you a sweep code (or in Sparrow or another wallet, which gave you a PSBT). Step 3 is broadcasting what this page signs.</p>
       <div class="panel">
         <label for="map">Wallet map</label>
-        <textarea id="map" class="mono" placeholder="wsh(sortedmulti(2,…))#…">${esc(S.map || '')}</textarea>
+        <textarea id="map" class="mono" placeholder="Scan the map sheet QR to fill this in">${esc(S.map || '')}</textarea>
         ${scanButton('map')}
         <label for="code">Sweep code, or a PSBT (also a half-signed sweep from another device)</label>
         <textarea id="code" class="mono" placeholder="3KSWEEP2;…  or  cHNidP8…"></textarea>
@@ -556,9 +556,9 @@ const CREATE = {
     return `
     <h1>How do you want to make your vault?</h1>
     <div class="menu">
-      <button data-act="mode" data-m="quick">Quick<small>Roll a die 50 times, once for the whole vault (about a minute). No passphrases: nothing to remember. You copy 12 words onto each card. Any 2 cards can spend, so keep them in 3 different locations.</small></button>
+      <button class="${real ? '' : 'ghost'}" data-act="mode" data-m="quick">Quick<small>Roll a die 50 times, once for the whole vault (about a minute). No passphrases: nothing to remember. You copy 12 words onto each card. Any 2 cards can spend, so keep them in 3 different locations.</small></button>
       <button class="ghost" data-act="mode" data-m="safe">Extra safe<small>Roll dice for each key and add a passphrase to each card. A thief needs 2 cards and their passphrases.</small></button>
-      <button class="ghost" data-act="mode" data-m="printed" ${real ? 'disabled' : ''}>Printed practice kit<small>Everything made and printed for you, words included, to learn how it works. ${real ? 'Practice coins only: choose Testnet / Signet on the home screen.' : 'Practice coins only.'}</small></button>
+      <button class="${real ? 'ghost' : ''}" data-act="mode" data-m="printed" ${real ? 'disabled' : ''}>Printed practice kit<small>Everything made and printed for you, words included, to learn how it works. ${real ? 'Practice coins only: choose Testnet / Signet on the home screen.' : 'Practice coins only.'}</small></button>
     </div>
     <div class="row"><button class="ghost" data-act="home">Back</button></div>`;
   },
