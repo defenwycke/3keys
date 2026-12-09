@@ -138,9 +138,9 @@ a.brand { color: var(--ink); text-decoration: none; }
 .doc .map .k { margin: 2pt 0 2pt 8pt; }
 .doc .map .k b { font-family: system-ui, sans-serif; }
 .doc .map .k u { text-decoration-thickness: 1.5px; }
-.keyqrs { display: grid; grid-template-columns: 1fr; gap: 6pt; }
-.kq { display: flex; gap: 10pt; align-items: center; border: 1.5px solid #1c1917; border-left: 8px solid var(--kc); padding: 6pt; break-inside: avoid; }
-.kq .q { width: 1.15in; flex: none; color: #000; }
+.keyqrs { display: grid; grid-template-columns: 1fr; gap: 4pt; }
+.kq { display: flex; gap: 8pt; align-items: center; border: 1.5px solid #1c1917; border-left: 8px solid var(--kc); padding: 4pt; break-inside: avoid; }
+.kq .q { width: 1in; flex: none; color: #000; }
 .kq .q svg { width: 100%; height: auto; display: block; }
 .kq .muted { color: #57534e; }
 /* What each printed QR is for, in words, right under it. */
@@ -183,7 +183,7 @@ a.brand { color: var(--ink); text-decoration: none; }
 .madewith { font-size: 8.5pt; color: #57534e; margin-top: 0.08in; }
 
 /* Key cards: 3 to a sheet */
-.kcard { width: 7.2in; height: 3.05in; box-sizing: border-box; display: flex; border: 4px solid var(--kc); margin-bottom: 0.12in; font-size: 9pt; color: #1c1917; }
+.kcard { width: 7.2in; height: 2.9in; box-sizing: border-box; display: flex; border: 4px solid var(--kc); margin-bottom: 0.06in; font-size: 9pt; color: #1c1917; }
 .kcard .band { flex: none; width: 0.7in; background: var(--kc); border-right: 1.5px solid #1c1917; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #1c1917; font-weight: 800; }
 .kcard .band span { font-size: 44pt; line-height: 1; }
 .kcard .band small { font-size: 9pt; letter-spacing: 0.08em; }
@@ -201,7 +201,7 @@ a.brand { color: var(--ink); text-decoration: none; }
 .kcard .goes { margin-top: auto; text-align: center; font-weight: 800; font-size: 10pt; color: #1c1917; background: var(--kc); border: 2px solid #1c1917; padding: 0.03in 0.08in; }
 
 /* Receive cards: 20 to a sheet, 4 x 5 */
-.rgrid { display: grid; grid-template-columns: repeat(4, 1.8in); grid-auto-rows: 1.78in; border-top: 1px dashed #78716c; border-left: 1px dashed #78716c; }
+.rgrid { display: grid; grid-template-columns: repeat(4, 1.8in); grid-auto-rows: 1.72in; border-top: 1px dashed #78716c; border-left: 1px dashed #78716c; }
 .rcard { border: 0; border-right: 1px dashed #78716c; border-bottom: 1px dashed #78716c; box-sizing: border-box; padding: 0.07in 0.08in; display: flex; flex-direction: column; align-items: center; gap: 0.02in; }
 .rcard .head { width: 100%; display: flex; justify-content: space-between; align-items: center; font-weight: 800; }
 .rcard .n { font-size: 13pt; }
@@ -225,17 +225,17 @@ a.brand { color: var(--ink); text-decoration: none; }
 .mapqr .q { width: 1.05in; flex: none; text-align: center; color: #000; }
 .mapqr .q svg { width: 100%; height: auto; }
 .mapqr p { font-size: 10pt; margin: 0; }
-.mrows { display: flex; flex-direction: column; gap: 5px; }
+.mrows { display: flex; flex-direction: column; gap: 4px; }
 .mrows.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 0.2in; }
-.mrow { display: flex; align-items: flex-end; gap: 0.1in; min-height: 0.28in; }
+.mrow { display: flex; align-items: flex-end; gap: 0.1in; min-height: 0.24in; }
 .mapsheet h3 { margin: 8pt 0 3pt; }
 .mrows.two .lab { width: 1.3in; }
 .mrow .fillin { flex: 1; border-bottom: 1.5px solid currentColor; min-height: 0.26in; color: #1c1917; font-size: 10pt; display: flex; align-items: flex-end; }
 .mrow.k1 .fillin, .mrow.k2 .fillin, .mrow.k3 .fillin { border-bottom: 3px solid var(--kc); }
 .mrow .lab { flex: none; width: 1.45in; white-space: nowrap; font-weight: 700; color: #1c1917; }
 .mrow .when { flex: none; width: 1.3in; border-bottom: 1.5px solid #a8a29e; font-size: 8.5pt; color: #57534e; }
-.abcd { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.12in; font-size: 9.5pt; border: 1.5px solid #a8a29e; padding: 0.08in 0.1in; }
-.abcd span { display: block; font-size: 18pt; font-weight: 900; line-height: 1.1; }
+.abcd { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.12in; font-size: 9.5pt; border: 1.5px solid #a8a29e; padding: 0.05in 0.08in; }
+.abcd span { display: block; font-size: 15pt; font-weight: 900; line-height: 1.1; }
 .doc .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.2in; font-size: 9.5pt; margin-top: 8pt; }
 .doc .small { font-size: 9pt; margin: 6pt 0 2pt; }
 .doc .extra { font-weight: 800; font-size: 9pt; letter-spacing: 0.04em; border: 1.5px solid #1c1917; padding: 4pt 6pt; display: inline-block; margin: 0 0 6pt; }
@@ -296,13 +296,13 @@ h2 .kchip { display: inline-block; width: auto; padding: 0 8px; font-size: 0.9em
 
 /* ---------- dossier cover ---------- */
 .cover { display: flex; flex-direction: column; }
-.cover .covtop { display: flex; justify-content: space-between; align-items: center; border-bottom: 2.5px solid #1c1917; padding-bottom: 7pt; }
-.cover .clogo { width: 24px; height: 22px; vertical-align: -3px; margin-right: 7px; }
-.cover .covbrand { font-weight: 800; font-size: 15pt; letter-spacing: 0.02em; }
-.cover .covbrand .b3 { color: #f7931a; }
-.cover .covnet { font-weight: 800; font-size: 8.5pt; letter-spacing: 0.1em; border: 1.5px solid #1c1917; padding: 3pt 8pt; white-space: nowrap; }
-.cover .covnet.real { background: #1c1917; color: #fff; }
-.cover .covhero { padding: 15pt 0 8pt; }
+.runhead { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #1c1917; padding-bottom: 3pt; margin-bottom: 5pt; }
+.runhead .clogo { width: 15px; height: 13.5px; vertical-align: -2px; margin-right: 5px; }
+.runhead .covbrand { font-weight: 800; font-size: 11.5pt; letter-spacing: 0.02em; }
+.runhead .covbrand .b3 { color: #f7931a; }
+.runhead .covnet { font-weight: 800; font-size: 7.5pt; letter-spacing: 0.08em; border: 1.5px solid #1c1917; padding: 2pt 6pt; white-space: nowrap; }
+.runhead .covnet.real { background: #1c1917; color: #fff; }
+.cover .covhero { padding: 6pt 0 8pt; }
 .cover .coveyebrow { font-size: 11pt; color: #78716c; margin: 0 0 3pt; }
 .cover .covhero h1 { font-size: 31pt; line-height: 1.02; margin: 0 0 13pt; }
 .cover .covid { display: flex; align-items: baseline; gap: 10pt; }
@@ -333,7 +333,7 @@ h2 .kchip { display: inline-block; width: auto; padding: 0 8px; font-size: 0.9em
 
 /* recovery guide: scannable numbered steps instead of walls of text */
 .recovery { margin: 7pt 0 5pt; padding-left: 1.1em; font-size: 10.5pt; line-height: 1.38; }
-.recovery > li { margin-bottom: 7pt; }
+.recovery > li { margin-bottom: 5pt; }
 .recovery .sub { display: block; margin-top: 2.5pt; color: #44403c; font-size: 10pt; }
 .gwarn { padding: 6pt 10pt; margin: 7pt 0; font-size: 10pt; }
 .gwarn b { color: var(--accent); }
