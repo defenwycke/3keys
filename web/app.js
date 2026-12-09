@@ -156,7 +156,7 @@ const VIEWS = {
         <li><b>Check</b> each card: the page proves all 3 open this vault. Then the receive cards print.</li>
         <li><b>Hide</b> the 3 cards in 3 different places, never two together.</li>
         <li><b>Receive:</b> give a receive card to whoever is paying you, then tick it off.</li>
-        <li><b>Keep the map sheet</b> — it says where everything is — with your will, away from the cards.</li>
+        <li><b>Keep the map sheet</b> somewhere safe, away from the key cards — it records where they are, so it must not sit next to one.</li>
       </ol>
       <p>You do not need to move money to test it. <b>Check</b> (step 3) already proves all 3 cards open this vault. To watch a payment arrive, send a little to receive card #1 and <b>check the balance</b> — that stays private, while sweeping would publish that address's keys on-chain. To rehearse a sweep itself, use the free practice kit. One day you <b>sweep it all</b> to your own wallet, and it is done.</p>
     </div>
@@ -797,7 +797,7 @@ function receiveSheet(map, from) {
   const fp = V.walletFingerprint(map);
   const list = V.addresses(map, S.net, from, 20);
   return `<div class="sheet">
-    ${stepHead(5, `Receive cards #${from + 1}–${from + 20}. Not secret: give one out per payment, tick it once paid. Fewer, larger deposits cost less to sweep later.`)}
+    ${stepHead(5, `Receive cards #${from + 1}–${from + 20}: single-use deposit addresses. Hand one to whoever is paying you, tick it off, and never reuse it. Fewer, larger deposits cost less to sweep later.`)}
     <div class="rgrid">${list.map((a) => `
     <div class="card rcard">
       <div class="head"><span class="n">#${a.index + 1}</span><span class="pl">SCAN TO PAY IN</span><span class="used"><i class="tick"></i></span></div>
@@ -832,7 +832,7 @@ function vaultDiagram() {
     <rect x="100" y="62" width="9" height="9" rx="1.5" fill="none" stroke="#1c1917" stroke-width="1.3"/>
     <text x="80" y="99" text-anchor="middle" font-size="8" fill="#57534e" font-family="ui-monospace, Menlo, monospace">bc1q…k7u0</text>
     <line x1="52" y1="110" x2="108" y2="110" stroke="#e7e5e4" stroke-width="1"/>
-    <text x="80" y="124" text-anchor="middle" font-size="8" fill="#57534e">one payment each</text>
+    <text x="80" y="124" text-anchor="middle" font-size="8" fill="#57534e">pay in here</text>
     <rect x="98" y="40" width="34" height="16" rx="8" fill="#1c1917"/>
     <text x="115" y="51.5" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">× 20</text>
     <text x="80" y="151" text-anchor="middle" font-size="10">20 single-use</text>
@@ -857,6 +857,56 @@ function vaultDiagram() {
   </svg>`;
 }
 
+// The dossier cover: the first page of the kit. It frames the whole package as one person's vault — what it is,
+// what it can do, and everything inside — with the wallet fingerprint as its identifying mark, and the diagram
+// (the most characteristic thing) on the front where it explains the vault at a glance.
+function coverSheet(map) {
+  const fp = map ? V.walletFingerprint(map) : null;
+  const real = S.net === 'mainnet';
+  const hp = hasPassphrases();
+  const made = [S.born?.date ? `Made ${esc(S.born.date)}` : null, '2-of-3 multisig', 'native segwit (P2WSH)'].filter(Boolean).join(' · ');
+  const contents = [
+    ['Start here', 'The 6 steps, in order'],
+    ['Key cards 1 · 2 · 3', 'Your three keys — any two open the vault'],
+    ['Receive cards', '20 single-use addresses to be paid to'],
+    ['Map sheet', 'Where everything is, and how to open it'],
+    ['Check your balance', 'Scan with a phone to see what the vault holds'],
+    ['Getting your bitcoin out', 'How to spend or move it'],
+    ['Recovery guide', 'Opening it in Sparrow, or if 3keys is ever gone'],
+    hp ? ['Passphrase letter', 'Sealed, kept away from every key card'] : null,
+  ].filter(Boolean);
+  return `<div class="sheet doc cover">
+    <div class="covtop">
+      <span class="covbrand">${wordmark('clogo')}</span>
+      <span class="covnet ${real ? 'real' : ''}">${netWord()}</span>
+    </div>
+    <div class="covhero">
+      <p class="coveyebrow">Bitcoin paper vault</p>
+      <h1>${S.name ? esc(S.name) : 'Your vault'}</h1>
+      <div class="covid"><span>Wallet</span><b class="mono">${fp || '________'}</b></div>
+      <p class="covmade">${made}</p>
+    </div>
+    ${vaultDiagram()}
+    <div class="covbody">
+      <div class="covwhat">
+        <p>A <b>self-custody Bitcoin vault, held on paper</b>. No app, no company, no account — three key cards and this dossier. <b>Any 2 of the 3 cards</b> open it; one card alone opens nothing, so a card lost or stolen on its own loses nothing.</p>
+        <h3>What it can do</h3>
+        <ul class="covcan">
+          <li><b>Receive</b> — be paid to 20 single-use addresses; print more whenever you run low.</li>
+          <li><b>Hold</b> — keep bitcoin for years with nothing to run, renew or trust.</li>
+          <li><b>Spend or move</b> — any 2 cards sweep it all into your everyday wallet.</li>
+          <li><b>Pass on</b> — keep the map sheet where your family can find it; any 2 cards then open the vault.</li>
+        </ul>
+      </div>
+      <div class="covcontents">
+        <h3>In this dossier</h3>
+        <ol>${contents.map(([t, d]) => `<li><b>${t}</b><span>${d}</span></li>`).join('')}</ol>
+      </div>
+    </div>
+    <p class="covfoot">Keep this dossier together and safe — but <b>never</b> with your key cards. 3keys has no support desk and will never ask for your words. github.com/defenwycke/3keys · v${__VERSION__}</p>
+  </div>`;
+}
+
 // "Start here": the one page a beginner reads first. Numbered steps 1–6 joined by a line; every other paper carries
 // its step number. Printed with the first papers of a vault: the key cards (or the blank cards), or the practice kit.
 function startSheet(map) {
@@ -868,8 +918,7 @@ function startSheet(map) {
   return `<div class="sheet doc start">
     <div class="starthead"><span>${wordmark('plogo')}${fp ? ` · wallet ${fp}` : ''}</span><span class="netw">${netWord()}</span></div>
     <h1>Start here</h1>
-    <p class="lead">Your vault is <b>3 key cards</b>. <b>Any 2</b> of them open it. Follow the numbers 1 to 6 in order. Every paper in this kit says which number it belongs to, and each key has its own colour.</p>
-    ${vaultDiagram()}
+    <p class="lead">Follow the numbers <b>1 to 6</b> in order. Every paper in this kit carries its step number, and each key has its own colour. The front page shows how the vault works.</p>
     <div class="steps">
       ${step(1, 'Cut out the 3 key cards', 'Cut around each coloured card. Key 1 is cyan (light blue), Key 2 magenta (pink), Key 3 yellow.')}
       ${step(2, S.printed ? 'The words are already printed on each card' : 'Write each key\'s 12 words onto its own card',
@@ -877,8 +926,8 @@ function startSheet(map) {
         : `The screen shows one key at a time, in its colour. Same number, same colour, same card.${hp ? ' Its passphrase goes in the passphrase letter, never on the card.' : ''}`)}
       ${step(3, 'Check the cards', `Still offline, tap "Check my cards" and enter each card. All 3 must say "opens this vault". ${S.printed ? '' : 'Then print the receive cards.'}`)}
       ${step(4, 'Put each key card in a different location', 'Write the locations here and on the map sheet. Never keep 2 cards in one location.', `<div class="lanes">${lanes}</div>`)}
-      ${step(5, 'To receive bitcoin, give out one receive card', 'Each receive card is for one payment. Tick its box once it has been paid. Receive cards are not secret.')}
-      ${step(6, 'Keep the map sheet with your will, away from the key cards', `It says where everything is and how to open the vault. It can never spend.${sep ? ' Keep each wallet map card with its key card.' : ''}${hp ? ' Seal the passphrase letter away from every key card.' : ''}`)}
+      ${step(5, 'To receive bitcoin, use one receive card', 'Each card is a single-use deposit address — give it to whoever is paying you, or use it to add your own bitcoin. Use each one once, then tick it off. The cards are not secret.')}
+      ${step(6, 'Keep the map sheet somewhere safe, away from the key cards', `It records where your key cards are and how to open the vault, so keep it apart from them. It holds no secret and can never spend.${sep ? ' Keep each wallet map card with its key card.' : ''}${hp ? ' Seal the passphrase letter away from every key card.' : ''}`)}
     </div>
     <p class="testfirst">${S.net === 'mainnet'
       ? `<b>Check it before you trust it.</b> Step 3 already proved all 3 cards open this vault. To be sure money arrives, send a small amount to receive card #1 and <b>check the balance</b> — you do not need to sweep to test, and sweeping would make that address's keys public. To rehearse a sweep, use the free practice kit.`
@@ -954,7 +1003,7 @@ function passLetter(map) {
   return [1, 2].map((c) => `<div class="sheet doc">
     <h2>Passphrase letter · wallet ${fp} · copy ${c} of 2</h2>
     <p class="netw">${netWord()}</p>
-    <p><b>Secret.</b> Seal this letter and keep it where <b>no key card</b> is kept: with a solicitor, with your will, or in a separate safe box. The passphrases alone open nothing. With 2 key cards, they open the vault.</p>
+    <p><b>Secret.</b> Seal this letter and keep it where <b>no key card</b> is kept: with a solicitor, or in a separate safe place. The passphrases alone open nothing. With 2 key cards, they open the vault.</p>
     <div class="lines">${line('Key 1 passphrase')}${line('Key 2 passphrase')}${line('Key 3 passphrase')}</div>
     <p>Write each passphrase <b>exactly</b>: ${S.passOwn ? 'every capital, space and dash counts. Ones 3keys made are 6 words, lower case, joined by "-"; one you chose yourself is written exactly as you typed it.' : 'as the page showed it, 6 words, all lower case, joined by "-" (like <span class="mono">apple-river-…</span>).'} Each one only works with its own key card. Fill in <b>both copies</b> and seal them in <b>two different locations</b>, neither of them holding a key card.</p>
     <h3>For whoever opens this letter</h3>
@@ -969,7 +1018,7 @@ function mapSheet(map) {
   const keyRow = (n) => `<div class="mrow k${n}"><span class="kchip">KEY ${n}</span><span class="fillin"></span><span class="when">checked on</span></div>`;
   const row = (l, v = '') => `<div class="mrow"><span class="lab">${l}</span><span class="fillin">${v ? esc(v) : ''}</span></div>`;
   return `<div class="sheet doc mapsheet">
-    ${stepHead(6, 'The map: keep it with your will, away from the key cards')}
+    ${stepHead(6, 'The map: keep it somewhere safe, away from the key cards')}
     <h2>Map of wallet ${named(fp)}</h2>
     <p class="netw">${netWord()} · no secrets on this sheet</p>
     <div class="mapqr"><div class="q">${qr(map)}<div class="qlab">WALLET MAP · NOT FOR PAYING IN</div></div>
@@ -1069,11 +1118,26 @@ function guideSheet(map) {
       <li><b>Online helper again:</b> Broadcast. Then check the money arrived in your own wallet.</li>
     </ol>
     <p>On one phone: open both pages in Safari or Chrome first, then turn on airplane mode for step 3. Copy the signed transaction, then <b>close the 3keys tab</b> before you turn airplane mode off for step 4: no key words stay open on a device that goes online. The online helper never asks for words.</p>
-    <h3>Without 3keys (Sparrow Wallet)</h3>
-    <p><b>1. Watch the vault (online computer, no words).</b> ${coin ? 'Tools → Restart In → Signet (practice coins). ' : ''}File → New Wallet → Multi Signature, 2 of 3, Native Segwit (P2WSH). Next to <b>Descriptor</b>, click the <b>camera button</b> and scan ${mapOnline()} (or click Edit… and paste the wallet map below): all 3 keys fill in. Apply. The addresses must match your receive cards. Balance looks short? Raise the gap limit (Settings → Advanced) to the highest receive card number used, plus 20. Create a transaction that sends everything to your own wallet (Max: one output, no change, because change would go to an address 3keys never checks) and save it unsigned (PSBT) to a USB stick.</p>
-    <p><b>Never scan the wallet map QR into a single key's tpub box:</b> Sparrow then takes only the first key, Key 1, again. For one key at a time, use that key's own QR below.</p>
-    <p><b>2. Sign (a computer in airplane mode, reset afterwards).</b> ${coin ? 'Tools → Restart In → Signet first, here too. ' : ''}New wallet → Multi Signature, 2 of 3, Native Segwit (P2WSH). For two keystores: New or Imported Software Wallet → Mnemonic Words (BIP39), the card's 12 words${hasPassphrases() ? ', and its passphrase <b>exactly as written in the letter</b> (3keys-made ones are lower case, joined by "-")' : ' and no passphrase'}, derivation m/48'/${coin}'/0'/2'. Third keystore: xPub / Watch Only, for <b>the key whose card you do not have</b>: its fingerprint and its own QR below. Load the PSBT, sign, save it.</p>
-    <p><b>3. Send (back on the online computer).</b> Load the signed transaction in the watching wallet and Broadcast.</p>
+    <h3>Without 3keys — any standard wallet (Sparrow shown)</h3>
+    <p>Three stages: watch the vault online, sign it offline, then send it.</p>
+    <ol class="recovery">
+      <li><b>Watch the vault</b> — online computer, no words.
+        <span class="sub">${coin ? 'Tools → Restart In → Signet (practice coins), then ' : ''}File → New Wallet → Multi Signature → 2 of 3 → Native Segwit (P2WSH).</span>
+        <span class="sub">Beside <b>Descriptor</b>, click the <b>camera</b> button and scan ${mapOnline()} — or click Edit… and paste the wallet map below. All 3 keys fill in; tap Apply. The addresses shown must match your receive cards.</span>
+        <span class="sub">Balance looks short? Raise the gap limit (Settings → Advanced) to the highest receive card number used, plus 20.</span>
+        <span class="sub">Build a transaction sending <b>everything</b> to your own wallet — use <b>Max</b>: one output, no change (change would land on an address 3keys never checks). Save it unsigned (PSBT) to a USB stick.</span>
+      </li>
+      <li><b>Sign</b> — a computer in airplane mode, reset afterwards.
+        <span class="sub">${coin ? 'Tools → Restart In → Signet here too, then ' : ''}New wallet → Multi Signature → 2 of 3 → Native Segwit.</span>
+        <span class="sub">Add <b>two</b> keystores from your cards: New or Imported Software Wallet → Mnemonic Words (BIP39), the card's 12 words${hasPassphrases() ? ', plus its passphrase <b>exactly as written in the letter</b> (3keys-made ones are lower case, joined by "-")' : ' and no passphrase'}, derivation <span class="mono">m/48'/${coin}'/0'/2'</span>.</span>
+        <span class="sub">Add the <b>third</b> keystore for the card you do <b>not</b> have: xPub / Watch Only, using its fingerprint and its own QR below.</span>
+        <span class="sub">Load the PSBT, sign, and save it.</span>
+      </li>
+      <li><b>Send</b> — back on the online computer.
+        <span class="sub">Load the signed transaction in the watching wallet and Broadcast.</span>
+      </li>
+    </ol>
+    <div class="panel warn gwarn"><b>Never scan the wallet map QR into a single key's box.</b> Sparrow would take only Key 1 again. For one key at a time, use that key's own QR, below.</div>
     ${S.born?.date ? `<h3>When it was made</h3><p>${esc(bornText())}. A recovery wallet that asks for a start date (Bitcoin Core's rescan, for example) can start from a week before this.</p>` : ''}
     <h3>Wallet map (output descriptor)</h3>
     ${mapColoured(map)}
@@ -1102,9 +1166,9 @@ function mapWhere() {
 }
 const EXTRA_DOCS = {
   // One device: the finished key cards, printed once the keys exist and before their words are written on.
-  keys: (map) => startSheet(map) + keySheets({ passphrase: hasPassphrases(), map }) + (hasPassphrases() ? passLetter(map) : ''),
+  keys: (map) => coverSheet(map) + startSheet(map) + keySheets({ passphrase: hasPassphrases(), map }) + (hasPassphrases() ? passLetter(map) : ''),
   keycards: (map) => keySheets({ passphrase: hasPassphrases(), map }),
-  blank: () => startSheet(null) + keySheets({ passphrase: S.mode !== 'quick' }) + (S.mode !== 'quick' ? passLetter(null) : ''),
+  blank: () => coverSheet(null) + startSheet(null) + keySheets({ passphrase: S.mode !== 'quick' }) + (S.mode !== 'quick' ? passLetter(null) : ''),
   filled: (map) => keySheets({ words: S.printed, passphrase: false, map }),
   start: startSheet,
 };
@@ -1114,15 +1178,15 @@ const EXTRA_DOCS = {
 // one defence against a device or setup code that slipped in a key that is not on your cards.
 // What "Print everything" holds, in words.
 function kitList() {
-  const l = [S.printed || !S.startPrinted ? 'the Start here page' : null, S.printed ? 'key cards with words' : S.keysWithMap ? null : 'Wallet map cards', receiveAllowed() ? 'receive cards #1–20' : null, 'map sheet', 'check-balance sheet', 'getting-your-bitcoin-out sheet', 'recovery guide', letterInKit() ? 'passphrase letter' : null].filter(Boolean).join(', ');
+  const l = [S.printed || !S.startPrinted ? 'the cover and Start here pages' : null, S.printed ? 'key cards with words' : S.keysWithMap ? null : 'Wallet map cards', receiveAllowed() ? 'receive cards #1–20' : null, 'map sheet', 'check-balance sheet', 'getting-your-bitcoin-out sheet', 'recovery guide', letterInKit() ? 'passphrase letter' : null].filter(Boolean).join(', ');
   return l[0].toUpperCase() + l.slice(1);
 }
 const receiveAllowed = () => !!S.printed || (!!S.map && S.checked === S.map);
 function kitDocs() {
   const { mapcards, letter, receive, ...rest } = DOCS;
   const recv = receiveAllowed() ? [receive] : [];
-  if (S.printed) return [startSheet, EXTRA_DOCS.filled, ...recv, ...Object.values(rest)];
-  return [...(S.startPrinted ? [] : [startSheet]), ...(S.keysWithMap ? [] : [mapcards]), ...recv, ...Object.values(rest), ...(letterInKit() ? [letter] : [])];
+  if (S.printed) return [coverSheet, startSheet, EXTRA_DOCS.filled, ...recv, ...Object.values(rest)];
+  return [...(S.startPrinted ? [] : [coverSheet, startSheet]), ...(S.keysWithMap ? [] : [mapcards]), ...recv, ...Object.values(rest), ...(letterInKit() ? [letter] : [])];
 }
 
 function printDoc(doc) {

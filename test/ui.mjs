@@ -128,7 +128,7 @@ check('the passphrase letter prints in 2 copies', letter.includes('copy 1 of 2')
 await page.click('[data-act=printDoc][data-doc=all]');
 check('receive cards are not printed before the check', !(await page.$('#print .rcard')) && await page.isDisabled('[data-act=printDoc][data-doc=receive]'));
 await page.click('[data-act=preview]');
-const svgs = await page.$$eval('#print svg:not(.plogo):not(.vaultpic)', (s) => s.length);
+const svgs = await page.$$eval('#print svg:not(.plogo):not(.vaultpic):not(.clogo)', (s) => s.length);
 check('print preview: no wallet map cards (the key cards carry the map), map sheet QR + balance sheet QR + 3 key QRs in the guide, no receive cards yet', svgs === 5 && !(await page.$('#print .kcard')) && !(await page.$('#print .mcard')), `${svgs} QR codes`);
 const mq = await scan('#print .mapqr svg');
 check('map sheet carries the wallet map QR, for online devices', mq === map, mq.slice(0, 40));
@@ -356,7 +356,7 @@ await page.click('[data-act=preview]');
 const pwords = await page.$$eval('#print .kcard', (cs) => cs.map((c) => [...c.querySelectorAll('.lines b')].map((b) => b.textContent).join(' ')));
 const pmap = V.walletMap(pwords.map((w) => V.keyFromMnemonic(w, '', 'regtest')));
 check('printed kit: 3 key cards with 12 valid words each, matching the wallet', pwords.length === 3 && pwords.every((w) => V.isValidMnemonic(w)) && V.walletFingerprint(pmap) === pfp);
-const psvg = await page.$$eval('#print svg:not(.plogo):not(.vaultpic)', (x) => x.length);
+const psvg = await page.$$eval('#print svg:not(.plogo):not(.vaultpic):not(.clogo)', (x) => x.length);
 check('printed kit: wallet map QR on each key card (+20 receive, +3 key QRs in the guide, +1 map sheet, +1 check-balance sheet), no separate map cards', psvg === 28 && !(await page.$('#print .mcard')), `${psvg} QR codes`);
 check('printed kit: key card QR scans to the wallet map', (await scan('#print .kcard svg:not(.plogo)')) === pmap);
 check('printed kit: receive cards print without a check (practice only)', (await page.$$eval('#print .rcard', (c) => c.length)) === 20);
