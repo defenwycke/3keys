@@ -1,5 +1,5 @@
 // 3keys ONLINE helper. It never asks for key words or passphrases.
-// It does two things: find the vault's deposits and write a sweep code; broadcast a signed sweep.
+// It shows the vault's balance and deposits (read-only), writes a sweep code, and broadcasts a signed sweep.
 import * as V from '../src/vault.js';
 import { wordmark } from './logo.js';
 import { qrBlock } from './qrpass.js';
@@ -13,7 +13,7 @@ const SERVERS = {
 const NET_LABEL = { mainnet: 'Bitcoin', testnet: 'Testnet / Signet (practice)', regtest: 'Regtest (developers)' };
 const GAP = 20;
 
-const S = { tab: 'prepare', net: 'testnet', server: SERVERS.testnet, map: '', batch: 1, dest: '', found: null, feeRate: null, code: '', err: '', busy: '', txid: '' };
+const S = { tab: 'balance', net: 'testnet', server: SERVERS.testnet, map: '', batch: 1, dest: '', found: null, feeRate: null, code: '', err: '', busy: '', txid: '' };
 const app = document.getElementById('app');
 // Never run inside another site's frame: it could lay its own buttons over this page.
 if (window.top !== window.self) {
@@ -31,13 +31,14 @@ function render() {
   <div class="bar"><a href="#" class="brand" data-act="restart" aria-label="Online helper start">${wordmark()} · ONLINE HELPER <span class="ver">v${__VERSION__}</span></a><span class="status on">NEVER TYPE KEY WORDS HERE</span></div>
   <div class="strip"><span>${S.net === 'mainnet' ? '<b>REAL BITCOIN.</b> Experimental, not yet reviewed: do not put real bitcoin in a 3keys vault yet.' : '<b>Practice coins.</b> Experimental, not yet reviewed.'}</span></div>
   <p class="muted">This page only reads the public blockchain. Scan the QR on your <b>map sheet</b> (or a wallet map card). Never hold a key card up to this device's camera: its words would be in view. Key cards are only used in the offline page.</p>
-  <div class="row"><button class="${S.tab === 'prepare' ? '' : 'ghost'}" data-act="tab" data-tab="prepare">1 · Prepare sweep</button>
+  <div class="row"><button class="${S.tab === 'balance' ? '' : 'ghost'}" data-act="tab" data-tab="balance">Check balance</button>
+  <button class="${S.tab === 'prepare' ? '' : 'ghost'}" data-act="tab" data-tab="prepare">1 · Prepare sweep</button>
   <span class="tab2" title="Signing happens on the offline page, with 2 key cards">2 · Sign offline</span>
   <button class="${S.tab === 'broadcast' ? '' : 'ghost'}" data-act="tab" data-tab="broadcast">3 · Broadcast</button>
   <button class="${S.tab === 'bump' ? '' : 'ghost'}" data-act="tab" data-tab="bump">Raise fee</button></div>
   ${S.err ? `<div class="panel warn"><span class="bad">${esc(S.err)}</span></div>` : ''}
   ${S.busy ? `<div class="panel"><b id="busy">${esc(S.busy)}</b></div>` : ''}
-  ${S.tab === 'prepare' ? prepare() : S.tab === 'bump' ? bump() : broadcast()}`;
+  ${S.tab === 'balance' ? balance() : S.tab === 'prepare' ? prepare() : S.tab === 'bump' ? bump() : broadcast()}`;
   S.err = '';
 }
 
@@ -48,6 +49,32 @@ function serverFields() {
     <label for="server">Blockchain server (Esplora API)</label>
     <input id="server" class="mono" value="${esc(S.server)}">
     <p class="muted">Your own node's Esplora server is the most private choice. A public server learns which addresses are yours.</p></details>`;
+}
+
+// Read-only: show the vault's balance and its deposits. Reuses findDeposits (same action as Prepare sweep),
+// so the amounts come from the deposits' own transactions, not the server's word. Never writes a sweep.
+function balance() {
+  const f = S.found;
+  return `<div class="panel">
+    ${serverFields()}
+    <label for="map">Wallet map</label>
+    <textarea id="map" class="mono" placeholder="Scan the map sheet QR to fill this in">${esc(S.map)}</textarea>
+        ${scanButton('map')}
+    <label for="batch">Sets of 20 receive cards you have printed</label>
+    <input id="batch" type="number" min="1" max="50" value="${S.batch}">
+    <div class="row"><button data-act="find">Check balance</button></div>
+    <p class="muted">Reads the public blockchain only. It finds the vault from the map and cannot spend. No key cards, no words.</p>
+  </div>
+  ${f ? `<div class="panel">
+    <h2>${btcAmt(f.total)} BTC<span class="muted"> in ${f.utxos.length} deposit${f.utxos.length === 1 ? '' : 's'}</span></h2>
+    <p class="muted">Wallet <b class="mono">${f.wallet}</b> · checked receive cards #1–${f.scanned}</p>
+    ${f.cutoff ? `<p class="bad">Stopped at card #${f.scanned}: cards were still in use there. Deposits beyond it are not shown — print and check more receive cards.</p>` : ''}
+    ${f.ignored ? `<p class="bad">The server listed ${f.ignored} deposit${f.ignored === 1 ? '' : 's'} its own transactions do not back up: left out. Check with another server.</p>` : ''}
+    ${f.utxos.length ? `<table>${f.utxos.map((u) => `<tr><td>Card #${u.index + 1}</td><td class="mono">${btcAmt(u.amount)} BTC</td><td class="muted">${u.confirmed ? 'confirmed' : 'not confirmed yet'}</td></tr>`).join('')}</table>
+    <div class="row"><button data-act="tab" data-tab="prepare">Sweep or move these deposits</button></div>`
+    : '<p>No deposits yet. When someone pays one of your receive cards, it will show here.</p>'}
+    <p class="muted">A server can hide deposits but cannot invent spendable ones. Before you trust a zero balance or retire the vault, check again with another server (Advanced) or in Sparrow.</p>
+  </div>` : ''}`;
 }
 
 function prepare() {

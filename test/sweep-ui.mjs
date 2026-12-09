@@ -86,9 +86,14 @@ try {
   });
   await online.goto('file://' + resolve('dist/3keys-online.html'));
   check('online helper never asks for words', (await online.$$('input[type=password]')).length === 0);
+  // The helper opens on the read-only Balance tab: check it shows deposits with no sweep controls.
   await online.selectOption('#net', 'regtest');
   await online.fill('#map', map);
   await online.click('[data-act=find]');
+  await online.waitForSelector('text=Card #23', { timeout: 30000 });
+  check('Balance tab is read-only: deposits shown, no sweep controls', (await online.$$('.pick')).length === 0);
+  // Switch to Prepare sweep for the spend flow; the deposits already found carry over.
+  await online.click('[data-act=tab][data-tab=prepare]');
   await online.waitForSelector('text=3 deposits', { timeout: 30000 });
   check('helper finds all 3 deposits, including one on card #23', await online.isVisible('text=Card #23'));
   check('server throttling (429, no CORS header) is waited out and retried', throttled > 0, `${throttled} refused lookups retried`);
