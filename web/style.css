@@ -117,6 +117,8 @@ details.before summary { cursor: pointer; }
 details.before[open] summary { margin-bottom: 6px; }
 details.adv { margin-top: 12px; }
 details.adv summary { cursor: pointer; font-size: 14px; color: var(--muted); }
+details.more summary { cursor: pointer; }
+details.more[open] summary { margin-bottom: 10px; }
 button.big { display: block; width: 100%; text-align: left; padding: 16px; margin-top: 16px; font-size: 18px; }
 button.big small { display: block; font-weight: 400; font-size: 14px; opacity: 0.85; margin-top: 4px; }
 .items { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }

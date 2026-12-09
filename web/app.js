@@ -144,79 +144,78 @@ function go(screen) {
 const VIEWS = {
   about: () => `
     <h1>How 3keys works</h1>
-    <p>3keys keeps your bitcoin in a vault made of paper. You fill it by sending bitcoin to it. It opens with any 2 of its 3 keys, and when it opens, everything comes out at once.</p>
-    <p>This is real self-custody: no company holds your coins, and no one can get them back for you if you lose the cards. The care you take with them is what keeps the money safe — that is the trade for depending on no one.</p>
+    <p class="muted">The short version is right here — about a minute. Open any section below when you want more.</p>
+    <p>3keys keeps your bitcoin in a vault made of paper. You fill it by paying bitcoin to it. It opens with any <b>2 of its 3 key cards</b>, and when it opens, all the bitcoin leaves at once — that one move out is called a <b>sweep</b>.</p>
+    <p>This is real self-custody: no company holds your coins, and no one can get them back for you if you lose the cards. Looking after the cards is the whole job — that is the trade for depending on no one.</p>
     ${vaultDiagram()}
     <div class="panel">
-      <h2>What you get</h2>
-      <ul>
-        <li><b>3 key cards.</b> Each has 12 words written by hand. The words are the keys. Any 2 cards open the vault; 1 card alone opens nothing.</li>
-        <li>Each key card also carries the <b>wallet map</b> QR. The map lets a wallet find your vault. It cannot spend. On an <b>online</b> device, scan the same QR from the map sheet instead: never hold a key card's words up to an online camera. (Make each key on its own device, and the map comes on 3 separate wallet map cards instead, one kept with each key card.)</li>
-        <li><b>20 receive cards.</b> Each holds one address. Give one to whoever is sending you bitcoin, then tick it off. Print more any time.</li>
-        <li><b>A map sheet</b> saying where everything is kept, and a <b>recovery guide</b> saying how to open the vault, with or without 3keys.</li>
-        <li><b>Extra safe vaults</b> also get a <b>passphrase</b> for each key card, written in a sealed passphrase letter.</li>
-      </ul>
-    </div>
-    <div class="panel">
-      <h2>What you need</h2>
-      <ul>
-        <li>A device that stays offline while you make the keys: an old phone, a guest profile you remove afterwards, or a computer started from a Tails USB stick.</li>
-        <li>A printer. The wallet map is a long code that is printed, not copied by hand: it is on the printed key cards.</li>
-        <li>3 safe locations, far enough apart that one fire or burglary only reaches one: for example home, a family member, a bank box.</li>
-        <li>About 20 minutes.</li>
-      </ul>
-    </div>
-    <div class="panel">
-      <h2>The steps</h2>
-      <p>The kit walks you through six steps, numbered the same on screen and on every printed page:</p>
+      <h2>What you'll do</h2>
       <ol>
         <li><b>Cut</b> out the 3 key cards.</li>
-        <li><b>Write</b> each key's 12 words onto its card by hand. The page shows one key at a time, in its colour.</li>
-        <li><b>Check</b> the cards: scan the QR on a printed card and enter each card's words. The page proves each one opens this vault. Then the receive cards print.</li>
-        <li><b>Locations:</b> hide the 3 key cards in 3 different locations, never two together, and note where on the map sheet.</li>
+        <li><b>Write</b> 12 words on each card by hand — one card at a time, in its colour. The words are the keys.</li>
+        <li><b>Check</b> each card: the page proves all 3 open this vault. Then the receive cards print.</li>
+        <li><b>Hide</b> the 3 cards in 3 different places, never two together.</li>
         <li><b>Receive:</b> give a receive card to whoever is paying you, then tick it off.</li>
-        <li><b>Map:</b> keep the map sheet and recovery guide with your will, away from the key cards.</li>
+        <li><b>Keep the map sheet</b> — it says where everything is — with your will, away from the cards.</li>
       </ol>
-      <p>Before you trust it with savings, <b>test it with a small amount</b>: send a little to receive card #1 and sweep it once with 2 cards (the online helper's <b>Move within this vault</b>), to prove your cards really spend on the real network. Then <b>fill it</b>, and one day <b>open it once</b> — any 2 cards sweep everything to your own wallet, and the vault is retired.</p>
+      <p>First <b>test with a tiny amount</b>: pay a little to receive card #1 and sweep it once with 2 cards, to prove your cards really work on the real network. Then fill the vault. One day you <b>sweep it all</b> to your own wallet, and it is done.</p>
     </div>
     <div class="panel">
-      <h2>The rules that keep it safe</h2>
+      <h2>Three rules that keep it safe</h2>
       <ul>
-        <li>Never photograph the words, type them into a website, or keep them on a phone or in the cloud.</li>
-        <li>Never keep 2 key cards in the same location.</li>
-        <li>Nobody genuine will ever ask for your words. Anyone who does is a thief.</li>
-        <li>Losing 1 card is fine: sweep with the other 2 into a new vault, soon.</li>
-        <li>Fewer, larger deposits are cheaper to sweep: every deposit adds to the fee of opening the vault.</li>
-        <li><b>Make the paper last.</b> Print on card with a laser printer (inkjet runs when wet, receipt printers fade). Write the words with a black pigment or archival pen, never pencil. Keep each card in a waterproof sleeve. For fire, you can also stamp a card's 12 words into a steel plate and keep it <b>with that card</b>, never with another one.</li>
-        <li><b>Once a year,</b> look at each card where the map sheet says it is: still there, still readable. Scan the map sheet's QR on the online helper to see the balance (no words needed). Every few years, or if a card looks worn, run <b>Check my cards</b> on a device in airplane mode, as when you made the vault (with a Quick vault, check one card at a time on different days if you can). Copy a worn card onto a fresh printed one, check the new one, then destroy the old one: shred or burn it, never just bin it.</li>
+        <li><b>Never</b> photograph your words or type them into a website. Only ever enter them on a device in airplane mode.</li>
+        <li><b>Never</b> keep 2 key cards in the same place.</li>
+        <li><b>Nobody genuine</b> will ever ask for your words. Anyone who does is a thief — 3keys has no support desk.</li>
       </ul>
     </div>
-    <div class="panel">
-      <h2>What it protects against, and what it does not</h2>
-      <p>It protects you if one card is lost, burnt or stolen, if an exchange fails, and if 3keys itself disappears. It does <b>not</b> protect against a device with malware on it while you make or use the keys: that is why it must happen on a device that never goes online again.</p>
-      <p>If you already own a hardware wallet, use it: it keeps keys off ordinary phones and computers. 3keys is for saving without one.</p>
-      <p class="muted">iPhone: there is no guest profile, and a saved page will not run. Open this page in Safari, turn on airplane mode before you create keys, and never screenshot the words: screenshots go to iCloud.</p>
-    </div>
-    <div class="panel">
-      <h2>Try it first, with practice coins</h2>
+    <details class="panel more"><summary><b>What's in the kit</b></summary>
+      <ul>
+        <li><b>3 key cards.</b> Each has 12 words written by hand. Any 2 cards open the vault; 1 card alone opens nothing.</li>
+        <li>Each key card also carries the <b>wallet map</b> QR — a code that lets a wallet find your vault, but can never spend. On an online device, scan it from the map sheet, never from a key card (the words would be in view of the camera). (Make each key on its own device instead, and the map comes on 3 separate wallet map cards, one with each key card.)</li>
+        <li><b>20 receive cards.</b> Each holds one address. Give one to whoever is paying you, then tick it off. Print more any time.</li>
+        <li><b>A map sheet</b> (where everything is kept), a <b>check-your-balance sheet</b> (scan it with your phone to see what is in the vault), and a <b>recovery guide</b> (how to open the vault, with or without 3keys).</li>
+        <li><b>Extra safe vaults</b> also get a <b>passphrase</b> for each key card, written in a sealed passphrase letter.</li>
+      </ul>
+    </details>
+    <details class="panel more"><summary><b>What you need</b></summary>
+      <ul>
+        <li>A device that stays offline while you make the keys: an old phone, a guest profile you remove afterwards, or a computer started from a Tails USB stick.</li>
+        <li>A printer. The wallet map is a long code that is printed, not copied by hand.</li>
+        <li>3 safe places, far enough apart that one fire or burglary reaches only one: for example home, a family member, a bank box.</li>
+        <li>About 20 minutes.</li>
+      </ul>
+    </details>
+    <details class="panel more"><summary><b>Try it first, with free practice coins</b></summary>
       <ol>
         <li>Leave the network on <b>Testnet / Signet (practice)</b>. Create a vault and choose <b>Printed practice kit</b>: everything is made and printed at once.</li>
         <li>Get free practice coins from a signet faucet (search "signet faucet") and send them to receive card #1.</li>
-        <li>About 10 minutes later, open the online helper, scan the QR on the map sheet and tap <b>Find deposits</b>.</li>
-        <li>Sweep to a second practice kit's receive card #1: make the sweep code, sign it here with 2 of the printed key cards, broadcast it.</li>
+        <li>About 10 minutes later, scan the <b>check-your-balance sheet</b> with your phone and tap <b>Check balance</b>.</li>
+        <li>Sweep to a second practice kit's receive card #1: make the sweep code in the online helper, sign it on this page with 2 of the printed key cards, then broadcast it.</li>
       </ol>
       <p class="muted">Practice coins are worth nothing, so mistakes cost nothing. Once it all makes sense, make a real vault with handwritten cards.</p>
-    </div>
-    <div class="panel">
-      <h2>If 3keys disappears</h2>
+    </details>
+    <details class="panel more"><summary><b>Keeping it safe over the years</b></summary>
+      <ul>
+        <li><b>Losing 1 card is fine:</b> sweep with the other 2 into a new vault, soon.</li>
+        <li>Fewer, larger deposits are cheaper to sweep: every deposit adds to the fee of opening the vault.</li>
+        <li><b>Make the paper last.</b> Print on card with a laser printer (inkjet runs when wet, receipt printers fade). Write the words with a black pigment or archival pen, never pencil. Keep each card in a waterproof sleeve. For fire, you can also stamp a card's 12 words into a steel plate and keep it <b>with that card</b>, never with another one.</li>
+        <li><b>Once a year,</b> look at each card where the map sheet says it is: still there, still readable. Scan the check-your-balance sheet to see the balance (no words needed). Every few years, or if a card looks worn, run <b>Check my cards</b> on a device in airplane mode, as when you made the vault (with a Quick vault, check one card at a time on different days if you can). Copy a worn card onto a fresh printed one, check the new one, then destroy the old one: shred or burn it, never just bin it.</li>
+      </ul>
+    </details>
+    <details class="panel more"><summary><b>What it protects against, and what it doesn't</b></summary>
+      <p>It protects you if one card is lost, burnt or stolen, if an exchange fails, and if 3keys itself disappears. It does <b>not</b> protect against a device with malware on it while you make or use the keys: that is why it must happen on a device that never goes online again.</p>
+      <p>If you already own a hardware wallet, use it: it keeps keys off ordinary phones and computers. 3keys is for saving without one.</p>
+      <p class="muted">iPhone: there is no guest profile, and a saved page will not run. Open this page in Safari, turn on airplane mode before you create keys, and never screenshot the words: screenshots go to iCloud.</p>
+    </details>
+    <details class="panel more"><summary><b>If 3keys disappears</b></summary>
       <p>A 3keys vault is a standard Bitcoin 2-of-3 multisig wallet. Sparrow, Electrum or Bitcoin Core can open it with 2 key cards and the wallet map. The recovery guide in your kit has the steps. You never depend on this website.</p>
-    </div>
+    </details>
     <div class="row"><button data-act="startCreate">Create a vault</button><button class="ghost" data-act="home">Back</button></div>`,
 
   home: () => `
     <h1>A paper vault for your bitcoin</h1>
     <p>Three key cards. Any two open the vault. Twenty receive cards to fill it. One way out by design: sweep everything to your own wallet.</p>
-    <p><a href="#" data-act="goAbout"><b>New here? How 3keys works</b></a> <span class="muted">(5 minutes to read)</span></p>
+    <p><a href="#" data-act="goAbout"><b>New here? How 3keys works</b></a> <span class="muted">(a quick read)</span></p>
     <details class="panel before">
       <summary><b>Before you start:</b> use a device that never goes online again</summary>
       <p class="muted">Create and check your cards on a device that will <b>never go online again</b>, or that you will wipe afterwards: an old phone you factory-reset when done, or a computer started from a Tails USB stick. On most Android phones the easiest way is a <b>guest profile</b>: switch to Guest, do everything there, then remove the guest, which erases everything it held. Save this page to it, turn on airplane mode, and open it in a private window with no extensions. It never connects to the internet, and will warn you while you are online.</p>
