@@ -172,7 +172,7 @@ const VIEWS = {
       <p>A vault opens once, and fully. You don't pay a shop straight from it. To spend or move your bitcoin, you <b>sweep the whole vault into your everyday wallet</b> — a hardware wallet or a wallet app — and spend from there.</p>
       <ol>
         <li>In your everyday wallet, copy a <b>receive address</b>.</li>
-        <li>Open the <b>online helper</b>, scan the wallet map, <b>Find deposits</b>, and paste that address. It makes a <b>sweep code</b> — it holds no keys and cannot spend.</li>
+        <li>Open the <b>online helper</b>, go to <b>Prepare sweep</b>, scan the wallet map, <b>Find deposits</b>, and paste that address. It makes a <b>sweep code</b> — it holds no keys and cannot spend.</li>
         <li>On this page, in airplane mode, open <b>Sweep</b>, check the address, and sign with <b>any 2 key cards</b>.</li>
         <li>Back online, broadcast it. The bitcoin arrives in your everyday wallet, and the vault is empty and retired.</li>
       </ol>
@@ -957,7 +957,7 @@ function mapSheet(map) {
     <div class="abcd">
       <div><span>A</span><b>Collect any 2 key cards</b>${hp ? ' and the passphrase letter' : ''}. Any two colours work.${hp ? '' : ' This vault has <b>no passphrases</b>: the words are enough.'}</div>
       <div><span>B</span><b>Online:</b> 3keys online helper. Scan the QR above, Find deposits, enter your own wallet's address.</div>
-      <div><span>C</span><b>Airplane mode:</b> 3keys → Sweep. Enter one card's words${hp ? ' and passphrase' : ''}, then finish the second card on another offline device, so no device ever sees two keys. It signs.</div>
+      <div><span>C</span><b>Airplane mode:</b> 3keys → Sweep. Enter any 2 cards' words${hp ? ' and passphrases' : ''} to sign — safer, the second on another offline device, so no device sees two keys.</div>
       <div><span>D</span><b>Online again:</b> send it. Check the money arrived in your own wallet.</div>
     </div>
     <div class="two">
@@ -981,7 +981,7 @@ function balanceSheet(map) {
     <h2>Wallet ${named(fp)}</h2>
     <p class="netw">${netWord()} · no secrets on this sheet</p>
     <div class="balbig">
-      <div class="q">${qr(balanceLink(map), 'low')}<div class="qlab">SCAN TO CHECK BALANCE</div></div>
+      <div class="q">${qr(balanceLink(map), 'medium')}<div class="qlab">SCAN TO CHECK BALANCE</div></div>
       <div class="balsteps">
         <ol>
           <li><b>Point your phone's camera at the code</b>, the same as scanning any QR, and tap the link that appears.</li>
@@ -1009,7 +1009,7 @@ function spendSheet(map) {
     <ol class="bigsteps">
       <li><b>Collect any 2 key cards.</b> Any two colours work${hp ? ', and the passphrase letter' : ''}. One card alone cannot open the vault.</li>
       <li><b>Online — make a sweep code.</b> Open the 3keys online helper, go to <b>Prepare sweep</b>, scan the wallet map QR on the map sheet, tap <b>Find deposits</b>, and paste a receive address from your everyday wallet. It makes a <b>sweep code</b> — it holds no keys and cannot spend.</li>
-      <li><b>Airplane mode — sign.</b> On a device in airplane mode, open 3keys → <b>Sweep</b>, put in the sweep code, check the address matches your own wallet, and sign with one card${hp ? ' and its passphrase' : ''}. Finish the second card on another offline device, so no device ever sees two keys.</li>
+      <li><b>Airplane mode — sign.</b> On a device in airplane mode, open 3keys → <b>Sweep</b>, put in the sweep code, check the address matches your own wallet, and sign with <b>any 2 key cards</b>${hp ? ' and their passphrases' : ''}. Safer still: enter the second card on another offline device, so no device ever sees two keys.</li>
       <li><b>Online — send it.</b> Broadcast the signed sweep in the helper. Check the bitcoin arrived in your everyday wallet, then write "Swept on" on your map sheet. The vault is now empty and retired.</li>
     </ol>
     <div class="panel tip">
