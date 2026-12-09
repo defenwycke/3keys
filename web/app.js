@@ -40,6 +40,10 @@ const printEl = document.getElementById('print');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const val = (id) => (document.getElementById(id) || {}).value || '';
 const qr = (text, ecc = 'medium') => encodeQR(text, 'svg', { ecc });
+// The hosted balance checker, for the "scan to check balance" QR on the map sheet. The dev build points at /next/.
+const SITE = __CHANNEL__ === 'next' ? 'https://defenwycke.github.io/3keys/next' : 'https://defenwycke.github.io/3keys';
+// The wallet map rides in the URL fragment (after #), which browsers never send to a server: the xpubs stay on-device.
+const balanceLink = (map) => `${SITE}/3keys-online.html#b=${encodeURIComponent(map)}`;
 const group4 = (a) => a.match(/.{1,4}/g).join(' ');
 // The vault name is only a label on the printed paper: not part of the keys or the wallet map.
 const named = (fp) => (S.name ? `${esc(S.name)} · ${fp}` : fp);
@@ -931,8 +935,11 @@ function mapSheet(map) {
     ${stepHead(6, 'The map: keep it with your will, away from the key cards')}
     <h2>Map of wallet ${named(fp)}</h2>
     <p class="netw">${netWord()} · no secrets on this sheet</p>
-    <div class="mapqr"><div class="q">${qr(map)}<div class="qlab">WALLET MAP · NOT FOR PAYING IN</div></div>
-      <div class="mapside"><p><b>Scan this QR on online devices</b> (the 3keys online helper, or Sparrow) to see the balance. It finds the vault and can never spend. Never pay to it, and never hold a key card up to an online camera.</p>
+    <div class="mapqr"><div class="qpair">
+        <div class="q">${qr(map)}<div class="qlab">WALLET MAP · NOT FOR PAYING IN</div></div>
+        <div class="q balq">${qr(balanceLink(map), 'low')}<div class="qlab">SCAN TO CHECK BALANCE</div></div>
+      </div>
+      <div class="mapside"><p><b>Two codes, and neither can spend.</b> The <b>wallet map</b> lets a wallet like Sparrow, or the 3keys online helper, find the vault and show the balance. <b>Scan to check balance</b> opens the 3keys balance checker on your phone with this vault filled in. Never pay to either, and never hold a key card up to an online camera.</p>
     <h3>Where things are</h3>
     <div class="mrows">${keyRow(1)}${keyRow(2)}${keyRow(3)}${hp ? row('Passphrase letter') : ''}${S.keysWithMap === false ? row('Wallet map cards', 'one with each key card') : ''}${row('Receive cards')}</div></div></div>
     <h3>To open the vault</h3>

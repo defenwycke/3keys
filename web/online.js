@@ -417,4 +417,18 @@ app.addEventListener('change', (e) => {
   if (e.target.id === 'net') { S.map = val('map') || S.map; const own = S.server && !Object.values(SERVERS).includes(S.server); S.net = e.target.value; if (!own) S.server = SERVERS[S.net]; else S.err = 'Your own server is still set. Make sure it is for this network.'; S.found = null; render(); }
 });
 
+// A "check balance" QR from a map sheet opens this page with the wallet map in the URL fragment (a fragment is
+// never sent to a server). Pre-fill it and land on Balance; the person taps Check balance to reach the network.
+try {
+  const m = /^b=([\s\S]+)$/.exec(location.hash.replace(/^#/, ''));
+  if (m) {
+    const map = decodeURIComponent(m[1]);
+    const coin = /\/48h\/(\d)h\//.exec(map)?.[1];
+    const net = coin === '0' ? 'mainnet' : 'testnet';
+    V.parseWalletMap(map, net); // validate before trusting the link
+    S.map = map; S.net = net; S.server = SERVERS[net]; S.tab = 'balance';
+    history.replaceState(null, '', location.pathname + location.search); // keep the map out of history and the address bar
+  }
+} catch { /* a bad link: ignore it and show the empty form */ }
+
 render();

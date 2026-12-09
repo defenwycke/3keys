@@ -86,6 +86,12 @@ try {
   });
   await online.goto('file://' + resolve('dist/3keys-online.html'));
   check('online helper never asks for words', (await online.$$('input[type=password]')).length === 0);
+  // A balance link (from the map sheet QR) opens the helper with the map in the URL fragment, pre-filled on Balance.
+  const linked = await browser.newPage();
+  await linked.goto('file://' + resolve('dist/3keys-online.html') + '#b=' + encodeURIComponent(map));
+  await linked.waitForSelector('#map');
+  check('balance link pre-fills the map and lands on the Balance tab', (await linked.inputValue('#map')).includes('wsh(sortedmulti') && (await linked.getAttribute('[data-tab=balance]', 'class')) === '');
+  await linked.close();
   // The helper opens on the read-only Balance tab: check it shows deposits with no sweep controls.
   await online.selectOption('#net', 'regtest');
   await online.fill('#map', map);
