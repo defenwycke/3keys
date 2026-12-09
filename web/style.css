@@ -290,25 +290,34 @@ h2 .kchip { display: inline-block; width: auto; padding: 0 8px; font-size: 0.9em
 .cover .covbrand .b3 { color: #f7931a; }
 .cover .covnet { font-weight: 800; font-size: 8.5pt; letter-spacing: 0.1em; border: 1.5px solid #1c1917; padding: 3pt 8pt; white-space: nowrap; }
 .cover .covnet.real { background: #1c1917; color: #fff; }
-.cover .covhero { padding: 20pt 0 10pt; }
+.cover .covhero { padding: 15pt 0 8pt; }
 .cover .coveyebrow { font-size: 11pt; color: #78716c; margin: 0 0 3pt; }
 .cover .covhero h1 { font-size: 31pt; line-height: 1.02; margin: 0 0 13pt; }
 .cover .covid { display: flex; align-items: baseline; gap: 10pt; }
 .cover .covid span { font-size: 9pt; letter-spacing: 0.12em; color: #78716c; text-transform: uppercase; }
 .cover .covid b { font-size: 21pt; letter-spacing: 0.16em; }
 .cover .covmade { font-size: 9.5pt; color: #57534e; margin: 7pt 0 0; }
-.cover .vaultpic { max-width: 415px; margin: 2pt auto 6pt; }
-.cover .covbody { display: grid; grid-template-columns: 1.3fr 1fr; gap: 0.42in; padding: 10pt 0 0; }
-.cover .covbody h3 { font-size: 11pt; margin: 11pt 0 5pt; }
+.cover .vaultpic { max-width: 400px; margin: 2pt auto 4pt; }
+.cover .covbody { display: grid; grid-template-columns: 1.3fr 1fr; gap: 0.4in; padding: 8pt 0 0; }
+.cover .covbody h3 { font-size: 11pt; margin: 10pt 0 4pt; }
 .cover .covwhat > p { font-size: 10.5pt; margin: 0; }
 .cover .covcan { list-style: none; padding: 0; margin: 0; }
-.cover .covcan li { padding: 4pt 0 4pt 15pt; position: relative; font-size: 10pt; border-bottom: 1px solid #ededeb; }
-.cover .covcan li::before { content: ""; position: absolute; left: 1pt; top: 8.5pt; width: 6px; height: 6px; background: #f7931a; }
-.cover .covcontents { border-left: 2.5px solid #1c1917; padding-left: 0.28in; }
-.cover .covcontents ol { margin: 0; padding-left: 16pt; }
-.cover .covcontents li { font-size: 10pt; margin: 0 0 6pt; }
+.cover .covcan li { padding: 3pt 0 3pt 15pt; position: relative; font-size: 10pt; border-bottom: 1px solid #ededeb; }
+.cover .covcan li::before { content: ""; position: absolute; left: 1pt; top: 7.5pt; width: 6px; height: 6px; background: #f7931a; }
+.cover .covcontents { border-left: 2.5px solid #1c1917; padding-left: 0.26in; }
+.cover .covcontents ol { margin: 0; padding-left: 15pt; }
+.cover .covcontents li { font-size: 9.5pt; margin: 0 0 4.5pt; }
 .cover .covcontents li span { display: block; color: #78716c; font-size: 8.5pt; }
 .cover .covfoot { border-top: 2.5px solid #1c1917; margin: 13pt 0 0; padding-top: 7pt; font-size: 8.5pt; color: #57534e; }
+
+/* Steps 3 & 4 sheet: check the cards, then hide them */
+.placesheet .plead { font-size: 11.5pt; margin: 0.04in 0 0.22in; color: #292524; }
+.placesheet .pstep { display: flex; gap: 0.16in; margin-bottom: 0.4in; break-inside: avoid; }
+.placesheet .pstep .badge { width: 0.4in; height: 0.4in; border-radius: 50%; font-size: 14pt; flex: none; }
+.placesheet .pstep > div > b { font-size: 13.5pt; }
+.placesheet .pstep p { margin: 0.06in 0 0; font-size: 11pt; color: #292524; }
+.placesheet .lanes { display: flex; flex-direction: column; gap: 0.13in; margin: 0.16in 0; }
+.placesheet .two { margin-top: 0.16in; font-size: 10pt; }
 
 /* recovery guide: scannable numbered steps instead of walls of text */
 .recovery { margin: 7pt 0 5pt; padding-left: 1.1em; font-size: 10.5pt; line-height: 1.38; }

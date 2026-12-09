@@ -868,6 +868,7 @@ function coverSheet(map) {
   const contents = [
     ['Start here', 'The 6 steps, in order'],
     ['Key cards 1 · 2 · 3', 'Your three keys — any two open the vault'],
+    ['Check & place your cards', 'Prove all 3, then hide them apart'],
     ['Receive cards', '20 single-use addresses to be paid to'],
     ['Map sheet', 'Where everything is, and how to open it'],
     ['Check your balance', 'Scan with a phone to see what the vault holds'],
@@ -914,7 +915,6 @@ function startSheet(map) {
   const hp = S.printed ? false : (S.c?.single || S.keysWithMap === false) ? S.mode !== 'quick' : hasPassphrases();
   const sep = S.keysWithMap === false || (!map && !S.printed);
   const step = (n, title, body = '', extra = '') => `<div class="st"><span class="badge">${n}</span><div><b>${title}</b>${body ? `<p>${body}</p>` : ''}${extra}</div></div>`;
-  const lanes = [1, 2, 3].map((n) => `<div class="lane k${n}"><span class="kchip">KEY ${n}</span><span class="arrow">→</span><span class="place">Location ${n}: ____________________________</span></div>`).join('');
   return `<div class="sheet doc start">
     <div class="starthead"><span>${wordmark('plogo')}${fp ? ` · wallet ${fp}` : ''}</span><span class="netw">${netWord()}</span></div>
     <h1>Start here</h1>
@@ -925,7 +925,7 @@ function startSheet(map) {
         S.printed ? 'This is a practice kit: the words are printed for you. In a real vault you write them by hand.'
         : `The screen shows one key at a time, in its colour. Same number, same colour, same card.${hp ? ' Its passphrase goes in the passphrase letter, never on the card.' : ''}`)}
       ${step(3, 'Check the cards', `Still offline, tap "Check my cards" and enter each card. All 3 must say "opens this vault". ${S.printed ? '' : 'Then print the receive cards.'}`)}
-      ${step(4, 'Put each key card in a different location', 'Write the locations here and on the map sheet. Never keep 2 cards in one location.', `<div class="lanes">${lanes}</div>`)}
+      ${step(4, 'Put each key card in a different location', 'Never keep 2 cards in one location. The next sheet (steps 3–4) has room to write where each one goes.')}
       ${step(5, 'To receive bitcoin, use one receive card', 'Each card is a single-use deposit address — give it to whoever is paying you, or use it to add your own bitcoin. Use each one once, then tick it off. The cards are not secret.')}
       ${step(6, 'Keep the map sheet somewhere safe, away from the key cards', `It records where your key cards are and how to open the vault, so keep it apart from them. It holds no secret and can never spend.${sep ? ' Keep each wallet map card with its key card.' : ''}${hp ? ' Seal the passphrase letter away from every key card.' : ''}`)}
     </div>
@@ -939,6 +939,31 @@ function startSheet(map) {
       <p><b>Nobody genuine will ever ask</b> for your words. Not even 3keys.</p>
     </div></div>
     <p class="madewith">3keys v${__VERSION__} · github.com/defenwycke/3keys · no support desk, no app, no staff</p>
+  </div>`;
+}
+
+// Steps 3 and 4 on their own page. These happen on the device and in the real world — between making the cards
+// (1–2) and receiving (5) — so the walk-through had no sheet for them. Check proves every card; then the cards are
+// hidden apart, and this is where the locations get written.
+function placeSheet(map) {
+  const hp = hasPassphrases();
+  const lane = (n) => `<div class="lane k${n}"><span class="kchip">KEY ${n}</span><span class="arrow">→</span><span class="place">Location ${n}: ____________________________</span></div>`;
+  return `<div class="sheet doc placesheet">
+    ${stepHead('3–4', 'Check your cards, then hide them')}
+    <p class="plead">Two steps between writing your cards and putting any bitcoin in: prove the cards work, then store them apart.</p>
+    <div class="pstep"><span class="badge">3</span><div>
+      <b>Check every card — still in airplane mode.</b>
+      <p>Open 3keys, tap <b>Check my cards</b>, and enter each card's 12 words${hp ? ' and its passphrase' : ''}. All 3 must say <b>"opens this vault"</b>. This proves the words were written down correctly and that any 2 cards can open the vault — do it before you put any bitcoin in. If a card does not match, write it again and check once more.</p>
+    </div></div>
+    <div class="pstep"><span class="badge">4</span><div>
+      <b>Hide each card in a different location.</b>
+      <p>Any 2 cards open the vault, so <b>never keep 2 in one place</b>. Write where each one goes below, then copy the same onto the map sheet (step 6), which you keep safely apart.</p>
+      <div class="lanes">${lane(1)}${lane(2)}${lane(3)}</div>
+      <div class="two">
+        <div><b>Good places</b> — a home safe, a locked drawer, a trusted relative's home, a bank safe-deposit box. Spread them so no two sit in one building.</div>
+        <div><b>Avoid</b> — two cards in one room or safe, a photo of a card, anywhere a card's words could touch the internet.${hp ? ' Keep the passphrase letter apart from every card too.' : ''}</div>
+      </div>
+    </div></div>
   </div>`;
 }
 
@@ -1166,9 +1191,9 @@ function mapWhere() {
 }
 const EXTRA_DOCS = {
   // One device: the finished key cards, printed once the keys exist and before their words are written on.
-  keys: (map) => coverSheet(map) + startSheet(map) + keySheets({ passphrase: hasPassphrases(), map }) + (hasPassphrases() ? passLetter(map) : ''),
+  keys: (map) => coverSheet(map) + startSheet(map) + keySheets({ passphrase: hasPassphrases(), map }) + placeSheet(map) + (hasPassphrases() ? passLetter(map) : ''),
   keycards: (map) => keySheets({ passphrase: hasPassphrases(), map }),
-  blank: () => coverSheet(null) + startSheet(null) + keySheets({ passphrase: S.mode !== 'quick' }) + (S.mode !== 'quick' ? passLetter(null) : ''),
+  blank: () => coverSheet(null) + startSheet(null) + keySheets({ passphrase: S.mode !== 'quick' }) + placeSheet(null) + (S.mode !== 'quick' ? passLetter(null) : ''),
   filled: (map) => keySheets({ words: S.printed, passphrase: false, map }),
   start: startSheet,
 };
@@ -1178,15 +1203,15 @@ const EXTRA_DOCS = {
 // one defence against a device or setup code that slipped in a key that is not on your cards.
 // What "Print everything" holds, in words.
 function kitList() {
-  const l = [S.printed || !S.startPrinted ? 'the cover and Start here pages' : null, S.printed ? 'key cards with words' : S.keysWithMap ? null : 'Wallet map cards', receiveAllowed() ? 'receive cards #1–20' : null, 'map sheet', 'check-balance sheet', 'getting-your-bitcoin-out sheet', 'recovery guide', letterInKit() ? 'passphrase letter' : null].filter(Boolean).join(', ');
+  const l = [S.printed || !S.startPrinted ? 'the cover and Start here pages' : null, S.printed ? 'key cards with words' : S.keysWithMap ? null : 'Wallet map cards', S.printed || !S.startPrinted ? 'check-and-place sheet' : null, receiveAllowed() ? 'receive cards #1–20' : null, 'map sheet', 'check-balance sheet', 'getting-your-bitcoin-out sheet', 'recovery guide', letterInKit() ? 'passphrase letter' : null].filter(Boolean).join(', ');
   return l[0].toUpperCase() + l.slice(1);
 }
 const receiveAllowed = () => !!S.printed || (!!S.map && S.checked === S.map);
 function kitDocs() {
   const { mapcards, letter, receive, ...rest } = DOCS;
   const recv = receiveAllowed() ? [receive] : [];
-  if (S.printed) return [coverSheet, startSheet, EXTRA_DOCS.filled, ...recv, ...Object.values(rest)];
-  return [...(S.startPrinted ? [] : [coverSheet, startSheet]), ...(S.keysWithMap ? [] : [mapcards]), ...recv, ...Object.values(rest), ...(letterInKit() ? [letter] : [])];
+  if (S.printed) return [coverSheet, startSheet, EXTRA_DOCS.filled, placeSheet, ...recv, ...Object.values(rest)];
+  return [...(S.startPrinted ? [] : [coverSheet, startSheet]), ...(S.keysWithMap ? [] : [mapcards]), ...(S.startPrinted ? [] : [placeSheet]), ...recv, ...Object.values(rest), ...(letterInKit() ? [letter] : [])];
 }
 
 function printDoc(doc) {
