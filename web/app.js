@@ -141,6 +141,7 @@ const VIEWS = {
   about: () => `
     <h1>How 3keys works</h1>
     <p>3keys is a piggy bank for bitcoin, made of paper. You fill it by sending bitcoin to it. It opens with any 2 of its 3 keys. When you open it, everything comes out at once.</p>
+    ${vaultDiagram()}
     <div class="panel">
       <h2>What you get</h2>
       <ul>
@@ -765,6 +766,49 @@ function receiveSheet(map, from) {
     </div>`).join('')}</div></div>`;
 }
 
+// The whole idea in one picture: bitcoin comes IN through receive cards, sits in a vault that only 2 of the 3 keys
+// open, and leaves ONCE when you sweep it to your own wallet. Inline SVG (the site is one offline file) and
+// grayscale-safe, so it reads when printed in black and white: shapes and labels carry the meaning, colour only helps.
+function vaultDiagram() {
+  const KC = ['#00aeef', '#ec008c', '#ffe600'];
+  const kx = [98, 198, 298];
+  const keys = [0, 1, 2].map((i) => `
+    <g transform="translate(${kx[i]} 290)">
+      <rect width="84" height="52" rx="7" fill="${KC[i]}" stroke="#1c1917" stroke-width="2.5"/>
+      <text x="42" y="23" text-anchor="middle" font-size="13" font-weight="700" fill="#1c1917">KEY ${i + 1}</text>
+      <text x="42" y="41" text-anchor="middle" font-size="13" letter-spacing="3" fill="#1c1917">••••</text>
+    </g>`).join('');
+  return `<svg class="vaultpic" viewBox="0 0 470 388" role="img" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, sans-serif"
+    aria-label="Bitcoin comes in through receive cards, sits in a vault that any 2 of its 3 keys open, and is swept out once to your own wallet.">
+    <text x="240" y="62" text-anchor="middle" font-size="13" font-weight="700" letter-spacing="1" fill="#1c1917">THE VAULT</text>
+    <rect x="185" y="72" width="110" height="118" rx="10" fill="#fff" stroke="#1c1917" stroke-width="3"/>
+    <rect x="197" y="84" width="86" height="94" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5"/>
+    <circle cx="240" cy="120" r="27" fill="#f7931a" stroke="#1c1917" stroke-width="2.5"/>
+    <text x="240" y="117" text-anchor="middle" font-size="14" font-weight="700" fill="#1c1917">2 of 3</text>
+    <text x="240" y="132" text-anchor="middle" font-size="9" fill="#1c1917">keys</text>
+    <path d="M140 278 H340 M140 278 V289 M240 278 V190 M340 278 V289" fill="none" stroke="#1c1917" stroke-width="2"/>
+    ${keys}
+    <text x="240" y="356" text-anchor="middle" font-size="12" fill="#1c1917">Any <tspan font-weight="700">2 of 3</tspan> keys open it. One key alone opens nothing.</text>
+    <text x="49" y="82" text-anchor="middle" font-size="10" font-weight="700" fill="#1c1917">RECEIVE CARDS</text>
+    <rect x="19" y="90" width="60" height="46" rx="6" fill="#fff" stroke="#1c1917" stroke-width="2"/>
+    <rect x="27" y="98" width="22" height="22" fill="none" stroke="#1c1917" stroke-width="1.5"/>
+    <path d="M30 101 h5 v5 h-5z M44 101 h5 v5 h-5z M30 115 h5 v5 h-5z M44 115 h5 v5 h-5z" fill="#1c1917"/>
+    <text x="63" y="110" font-size="8" fill="#57534e">#1</text>
+    <text x="49" y="151" text-anchor="middle" font-size="9" fill="#57534e">give one per payment</text>
+    <text x="131" y="110" text-anchor="middle" font-size="9.5" font-style="italic" fill="#1c1917">bitcoin in</text>
+    <path d="M84 120 H171" fill="none" stroke="#1c1917" stroke-width="3"/>
+    <path d="M183 120 L169 113 V127 Z" fill="#1c1917"/>
+    <text x="333" y="106" text-anchor="middle" font-size="11" font-weight="700" fill="#1c1917">sweep</text>
+    <text x="333" y="140" text-anchor="middle" font-size="9" fill="#57534e">everything, once</text>
+    <path d="M300 120 H360" fill="none" stroke="#f7931a" stroke-width="3.5"/>
+    <path d="M374 120 L360 112 V128 Z" fill="#f7931a"/>
+    <rect x="380" y="88" width="62" height="94" rx="10" fill="#fff" stroke="#1c1917" stroke-width="2.5"/>
+    <rect x="388" y="97" width="46" height="60" rx="3" fill="none" stroke="#a8a29e" stroke-width="1.5"/>
+    <circle cx="411" cy="169" r="4" fill="none" stroke="#1c1917" stroke-width="1.5"/>
+    <text x="411" y="197" text-anchor="middle" font-size="10" font-weight="700" fill="#1c1917">YOUR WALLET</text>
+  </svg>`;
+}
+
 // "Start here": the one page a beginner reads first. Numbered steps 1–6 joined by a line; every other paper carries
 // its step number. Printed with the first papers of a vault: the key cards (or the blank cards), or the practice kit.
 function startSheet(map) {
@@ -777,6 +821,7 @@ function startSheet(map) {
     <div class="starthead"><span>${wordmark('plogo')}${fp ? ` · wallet ${fp}` : ''}</span><span class="netw">${netWord()}</span></div>
     <h1>Start here</h1>
     <p class="lead">Your vault is <b>3 key cards</b>. <b>Any 2</b> of them open it. Follow the numbers 1 to 6 in order. Every paper in this kit says which number it belongs to, and each key has its own colour.</p>
+    ${vaultDiagram()}
     <div class="steps">
       ${step(1, 'Cut out the 3 key cards', 'Cut around each coloured card. Key 1 is cyan (light blue), Key 2 magenta (pink), Key 3 yellow.')}
       ${step(2, S.printed ? 'The words are already printed on each card' : 'Write each key\'s 12 words onto its own card',
