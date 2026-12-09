@@ -357,6 +357,7 @@ const VIEWS = {
         <button class="ghost" data-act="printDoc" data-doc="receive" ${receiveAllowed() ? '' : 'disabled'}>Receive cards #1–20${receiveAllowed() ? '' : ': after the check'}</button>
         <button class="ghost" data-act="printDoc" data-doc="map">Map sheet</button>
         <button class="ghost" data-act="printDoc" data-doc="balance">Check-balance sheet</button>
+        <button class="ghost" data-act="printDoc" data-doc="out">Getting-your-bitcoin-out sheet</button>
         <button class="ghost" data-act="printDoc" data-doc="guide">Recovery guide</button>
         ${hasPassphrases() ? `<button class="ghost" data-act="printDoc" data-doc="letter">${S.letterEarly ? 'Passphrase letter: only if you did not fill in the copies printed earlier' : 'Passphrase letter'}</button>` : ''}
         ${S.printed ? '' : S.keysWithMap ? '<button class="ghost" data-act="printDoc" data-doc="keycards">Key cards (3): spares, with the QR and empty lines</button>' : '<button class="ghost" data-act="printDoc" data-doc="blank">Blank key cards (3): spares</button>'}
@@ -431,6 +432,7 @@ const VIEWS = {
         <button class="ghost" data-act="reprint" data-doc="mapcards">Wallet map cards (3)</button>
         <button class="ghost" data-act="reprint" data-doc="map">Map sheet</button>
         <button class="ghost" data-act="reprint" data-doc="balance">Check-balance sheet</button>
+        <button class="ghost" data-act="reprint" data-doc="out">Getting-your-bitcoin-out sheet</button>
         <button class="ghost" data-act="reprint" data-doc="guide">Recovery guide</button>
       </div>
     </div>
@@ -994,6 +996,30 @@ function balanceSheet(map) {
   </div>`;
 }
 
+// A whole sheet for getting bitcoin out: the vault opens once and fully, so spending means sweeping it all to
+// your everyday wallet. Clear numbered steps, the same A-B-C-D as the map sheet but with room to explain.
+function spendSheet(map) {
+  const fp = V.walletFingerprint(map);
+  const hp = hasPassphrases();
+  return `<div class="sheet doc spendsheet">
+    <h1>Getting your bitcoin out</h1>
+    <h2>Wallet ${named(fp)}</h2>
+    <p class="netw">${netWord()} · to spend or move your bitcoin</p>
+    <p class="lead">A vault opens <b>once, and fully</b>. You do not pay a shop straight from it. To spend or move your bitcoin, <b>sweep the whole vault into your everyday wallet</b> — a hardware wallet or a wallet app — and spend from there.</p>
+    <ol class="bigsteps">
+      <li><b>Collect any 2 key cards.</b> Any two colours work${hp ? ', and the passphrase letter' : ''}. One card alone cannot open the vault.</li>
+      <li><b>Online — make a sweep code.</b> Open the 3keys online helper, go to <b>Prepare sweep</b>, scan the wallet map QR on the map sheet, tap <b>Find deposits</b>, and paste a receive address from your everyday wallet. It makes a <b>sweep code</b> — it holds no keys and cannot spend.</li>
+      <li><b>Airplane mode — sign.</b> On a device in airplane mode, open 3keys → <b>Sweep</b>, put in the sweep code, check the address matches your own wallet, and sign with one card${hp ? ' and its passphrase' : ''}. Finish the second card on another offline device, so no device ever sees two keys.</li>
+      <li><b>Online — send it.</b> Broadcast the signed sweep in the helper. Check the bitcoin arrived in your everyday wallet, then write "Swept on" on your map sheet. The vault is now empty and retired.</li>
+    </ol>
+    <div class="panel tip">
+      <p><b>Just combining or testing?</b> In the helper choose <b>Move within this vault</b> instead of your own wallet. It moves the coins to one of your own receive cards, so the vault stays a vault — good for a first small test spend, or for joining many small deposits into one.</p>
+    </div>
+    <p class="small"><b>No 3keys one day?</b> The recovery guide opens this same vault in Sparrow, Electrum or Bitcoin Core, with any 2 key cards and the wallet map.</p>
+    ${NO_SUPPORT()}
+  </div>`;
+}
+
 // The 3 keys inside a wallet map, in order: Key 1, 2, 3.
 const mapKeys = (map) => [...map.matchAll(/\[([0-9a-f]{8})\/([^\]]+)\]([1-9A-HJ-NP-Za-km-z]+)\/0\/\*/g)].map((m) => ({ fp: m[1], path: m[2], xpub: m[3] }));
 // The wallet map printed key by key: each key on its own line, in its own colour and labelled, so it reads in black and white too.
@@ -1039,7 +1065,7 @@ function guideSheet(map) {
 }
 
 // The kit printed after creation. Key cards are printed blank BEFORE creation (doc 'blank').
-const DOCS = { mapcards: mapCards, receive: (m) => receiveSheet(m, 0), map: mapSheet, balance: balanceSheet, guide: guideSheet, letter: passLetter };
+const DOCS = { mapcards: mapCards, receive: (m) => receiveSheet(m, 0), map: mapSheet, balance: balanceSheet, out: spendSheet, guide: guideSheet, letter: passLetter };
 // Where the wallet map QR is, in the vault's own papers.
 // On an online device (the online helper, Sparrow watching), never a key card: its words would be in front of an
 // online camera, or in a photo. The map sheet carries the same QR and nothing secret.
@@ -1065,7 +1091,7 @@ const EXTRA_DOCS = {
 // one defence against a device or setup code that slipped in a key that is not on your cards.
 // What "Print everything" holds, in words.
 function kitList() {
-  const l = [S.printed || !S.startPrinted ? 'the Start here page' : null, S.printed ? 'key cards with words' : S.keysWithMap ? null : 'Wallet map cards', receiveAllowed() ? 'receive cards #1–20' : null, 'map sheet', 'check-balance sheet', 'recovery guide', letterInKit() ? 'passphrase letter' : null].filter(Boolean).join(', ');
+  const l = [S.printed || !S.startPrinted ? 'the Start here page' : null, S.printed ? 'key cards with words' : S.keysWithMap ? null : 'Wallet map cards', receiveAllowed() ? 'receive cards #1–20' : null, 'map sheet', 'check-balance sheet', 'getting-your-bitcoin-out sheet', 'recovery guide', letterInKit() ? 'passphrase letter' : null].filter(Boolean).join(', ');
   return l[0].toUpperCase() + l.slice(1);
 }
 const receiveAllowed = () => !!S.printed || (!!S.map && S.checked === S.map);

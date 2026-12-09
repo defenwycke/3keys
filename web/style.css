@@ -258,6 +258,12 @@ h2 .kchip { display: inline-block; width: auto; padding: 0 8px; font-size: 0.9em
 .mapside .kchip { width: 0.7in; }
 .mapside .mrow .when { width: 1in; }
 .mapside .mrow .lab { width: 1.3in; }
+/* Getting-your-bitcoin-out sheet: clear numbered steps. */
+.spendsheet .lead { font-size: 12pt; margin: 8pt 0; }
+.bigsteps { font-size: 12pt; line-height: 1.5; margin: 10pt 0; padding-left: 1.2em; }
+.bigsteps li { margin-bottom: 9pt; }
+.spendsheet .tip { padding: 8pt 12pt; margin: 8pt 0; }
+.spendsheet .tip p { margin: 0; font-size: 10.5pt; }
 /* Check-your-balance sheet: one big QR and dead-simple steps. */
 .balbig { display: flex; gap: 0.35in; align-items: flex-start; margin-top: 10pt; }
 .balsheet .q { width: 2.6in; flex: none; text-align: center; color: #000; }
