@@ -22,8 +22,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .menu { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 18px; }
 .menu button { text-align: left; padding: 16px; min-height: 88px; }
 .menu button small { display: block; font-weight: 400; opacity: 0.85; margin-top: 4px; }
-.vaultpic { display: block; width: 100%; max-width: 440px; height: auto; margin: 18px auto 6px; }
-.start .vaultpic { max-width: 380px; margin: 10px auto 12px; }
+.vaultpic { display: block; width: 100%; max-width: 520px; height: auto; margin: 20px auto 8px; }
+.start .vaultpic { max-width: 480px; margin: 10px auto 14px; }
 @media print { .vaultpic { break-inside: avoid; page-break-inside: avoid; } }
 label { font-weight: 600; display: block; margin: 12px 0 4px; }
 input, textarea, select { font: inherit; width: 100%; padding: 10px; border: 2px solid var(--muted); background: #fff; color: var(--ink); }

@@ -771,41 +771,48 @@ function receiveSheet(map, from) {
 // grayscale-safe, so it reads when printed in black and white: shapes and labels carry the meaning, colour only helps.
 function vaultDiagram() {
   const KC = ['#00aeef', '#ec008c', '#ffe600'];
-  const kx = [98, 198, 298];
-  const keys = [0, 1, 2].map((i) => `
-    <g transform="translate(${kx[i]} 290)">
-      <rect width="84" height="52" rx="7" fill="${KC[i]}" stroke="#1c1917" stroke-width="2.5"/>
-      <text x="42" y="23" text-anchor="middle" font-size="13" font-weight="700" fill="#1c1917">KEY ${i + 1}</text>
-      <text x="42" y="41" text-anchor="middle" font-size="13" letter-spacing="3" fill="#1c1917">••••</text>
+  const kc = [120, 260, 400];
+  const tokens = [0, 1, 2].map((i) => `
+    <g transform="translate(${kc[i] - 52} 198)">
+      <rect width="104" height="46" rx="3" fill="#fff" stroke="#1c1917" stroke-width="1.5"/>
+      <rect x="12" y="16" width="14" height="14" rx="2" fill="${KC[i]}" stroke="#1c1917" stroke-width="1"/>
+      <text x="34" y="21" font-size="12" font-weight="700">Key ${i + 1}</text>
+      <text x="34" y="35" font-size="9" fill="#57534e">12 words</text>
     </g>`).join('');
-  return `<svg class="vaultpic" viewBox="0 0 470 388" role="img" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, sans-serif"
-    aria-label="Bitcoin comes in through receive cards, sits in a vault that any 2 of its 3 keys open, and is swept out once to your own wallet.">
-    <text x="240" y="62" text-anchor="middle" font-size="13" font-weight="700" letter-spacing="1" fill="#1c1917">THE VAULT</text>
-    <rect x="185" y="72" width="110" height="118" rx="10" fill="#fff" stroke="#1c1917" stroke-width="3"/>
-    <rect x="197" y="84" width="86" height="94" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5"/>
-    <circle cx="240" cy="120" r="27" fill="#f7931a" stroke="#1c1917" stroke-width="2.5"/>
-    <text x="240" y="117" text-anchor="middle" font-size="14" font-weight="700" fill="#1c1917">2 of 3</text>
-    <text x="240" y="132" text-anchor="middle" font-size="9" fill="#1c1917">keys</text>
-    <path d="M140 278 H340 M140 278 V289 M240 278 V190 M340 278 V289" fill="none" stroke="#1c1917" stroke-width="2"/>
-    ${keys}
-    <text x="240" y="356" text-anchor="middle" font-size="12" fill="#1c1917">Any <tspan font-weight="700">2 of 3</tspan> keys open it. One key alone opens nothing.</text>
-    <text x="49" y="82" text-anchor="middle" font-size="10" font-weight="700" fill="#1c1917">RECEIVE CARDS</text>
-    <rect x="19" y="90" width="60" height="46" rx="6" fill="#fff" stroke="#1c1917" stroke-width="2"/>
-    <rect x="27" y="98" width="22" height="22" fill="none" stroke="#1c1917" stroke-width="1.5"/>
-    <path d="M30 101 h5 v5 h-5z M44 101 h5 v5 h-5z M30 115 h5 v5 h-5z M44 115 h5 v5 h-5z" fill="#1c1917"/>
-    <text x="63" y="110" font-size="8" fill="#57534e">#1</text>
-    <text x="49" y="151" text-anchor="middle" font-size="9" fill="#57534e">give one per payment</text>
-    <text x="131" y="110" text-anchor="middle" font-size="9.5" font-style="italic" fill="#1c1917">bitcoin in</text>
-    <path d="M84 120 H171" fill="none" stroke="#1c1917" stroke-width="3"/>
-    <path d="M183 120 L169 113 V127 Z" fill="#1c1917"/>
-    <text x="333" y="106" text-anchor="middle" font-size="11" font-weight="700" fill="#1c1917">sweep</text>
-    <text x="333" y="140" text-anchor="middle" font-size="9" fill="#57534e">everything, once</text>
-    <path d="M300 120 H360" fill="none" stroke="#f7931a" stroke-width="3.5"/>
-    <path d="M374 120 L360 112 V128 Z" fill="#f7931a"/>
-    <rect x="380" y="88" width="62" height="94" rx="10" fill="#fff" stroke="#1c1917" stroke-width="2.5"/>
-    <rect x="388" y="97" width="46" height="60" rx="3" fill="none" stroke="#a8a29e" stroke-width="1.5"/>
-    <circle cx="411" cy="169" r="4" fill="none" stroke="#1c1917" stroke-width="1.5"/>
-    <text x="411" y="197" text-anchor="middle" font-size="10" font-weight="700" fill="#1c1917">YOUR WALLET</text>
+  return `<svg class="vaultpic" viewBox="0 0 520 294" role="img" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, sans-serif" fill="#1c1917"
+    aria-label="Bitcoin arrives at 20 single-use receive addresses, is held in a vault that opens only with any two of its three keys, and is swept out once to your own wallet.">
+    <text x="80" y="32" text-anchor="middle" font-size="13" font-weight="700">Receive</text>
+    <text x="260" y="32" text-anchor="middle" font-size="13" font-weight="700">The vault</text>
+    <text x="456" y="32" text-anchor="middle" font-size="13" font-weight="700">Sweep</text>
+    <rect x="56" y="44" width="72" height="80" rx="3" fill="#fff" stroke="#d6d3d1" stroke-width="1.3"/>
+    <rect x="50" y="49" width="72" height="80" rx="3" fill="#fff" stroke="#a8a29e" stroke-width="1.3"/>
+    <rect x="44" y="54" width="72" height="80" rx="3" fill="#fff" stroke="#1c1917" stroke-width="1.6"/>
+    <text x="52" y="72" font-size="11" font-weight="700">#01</text>
+    <rect x="100" y="62" width="9" height="9" rx="1.5" fill="none" stroke="#1c1917" stroke-width="1.3"/>
+    <text x="80" y="99" text-anchor="middle" font-size="8" fill="#57534e" font-family="ui-monospace, Menlo, monospace">bc1q…k7u0</text>
+    <line x1="52" y1="110" x2="108" y2="110" stroke="#e7e5e4" stroke-width="1"/>
+    <text x="80" y="124" text-anchor="middle" font-size="8" fill="#57534e">one payment each</text>
+    <rect x="98" y="40" width="34" height="16" rx="8" fill="#1c1917"/>
+    <text x="115" y="51.5" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">× 20</text>
+    <text x="80" y="151" text-anchor="middle" font-size="10">20 single-use</text>
+    <text x="80" y="164" text-anchor="middle" font-size="10" fill="#57534e">addresses</text>
+    <line x1="126" y1="92" x2="196" y2="92" stroke="#1c1917" stroke-width="1.6"/>
+    <path d="M203 92 L193 87 V97 Z" fill="#1c1917"/>
+    <rect x="200" y="48" width="120" height="88" rx="4" fill="#fff" stroke="#1c1917" stroke-width="2"/>
+    <rect x="208" y="56" width="104" height="72" rx="2" fill="none" stroke="#ece9e6" stroke-width="1.2"/>
+    <circle cx="260" cy="86" r="23" fill="#fff" stroke="#f7931a" stroke-width="2.6"/>
+    <text x="260" y="91" text-anchor="middle" font-size="16" font-weight="700">2 / 3</text>
+    <text x="260" y="121" text-anchor="middle" font-size="8.5" fill="#57534e">keys to open</text>
+    <line x1="324" y1="92" x2="404" y2="92" stroke="#f7931a" stroke-width="2.4"/>
+    <path d="M411 92 L401 87 V97 Z" fill="#f7931a"/>
+    <rect x="412" y="60" width="92" height="60" rx="4" fill="#fff" stroke="#1c1917" stroke-width="1.6"/>
+    <text x="458" y="86" text-anchor="middle" font-size="12" font-weight="700">Your wallet</text>
+    <text x="458" y="102" text-anchor="middle" font-size="9" fill="#57534e">hardware or app</text>
+    <text x="456" y="151" text-anchor="middle" font-size="10">empties the vault</text>
+    <text x="456" y="164" text-anchor="middle" font-size="10" fill="#57534e">once, then retire it</text>
+    <path d="M260 136 V176 M120 176 H400 M120 176 V198 M260 176 V198 M400 176 V198" fill="none" stroke="#1c1917" stroke-width="1.4"/>
+    ${tokens}
+    <text x="260" y="278" text-anchor="middle" font-size="11">Any two keys open the vault: 1+2, 1+3 or 2+3. <tspan fill="#57534e">One alone opens nothing.</tspan></text>
   </svg>`;
 }
 
