@@ -1121,6 +1121,7 @@ function spendSheet(map) {
     ${runHead('Getting your bitcoin out')}
     <p class="sheetsub">Wallet ${named(fp)} — to spend or move your bitcoin.</p>
     <p class="lead">A vault opens <b>once, and fully</b>. You do not pay a shop straight from it. To spend or move your bitcoin, <b>sweep the whole vault into your everyday wallet</b> — a hardware wallet or a wallet app — and spend from there.</p>
+    <div class="flowbar"><span class="fb">Your vault</span><span class="fa">→</span><span class="fb">Sweep, once</span><span class="fa">→</span><span class="fb hl">Your everyday wallet</span></div>
     <ol class="bigsteps">
       <li><b>Collect any 2 key cards.</b> Any two colours work${hp ? ', and the passphrase letter' : ''}. One card alone cannot open the vault.</li>
       <li><b>Online — make a sweep code.</b> Open the 3keys online helper, go to <b>Prepare sweep</b>, scan the wallet map QR on the map sheet, tap <b>Find deposits</b>, and paste a receive address from your everyday wallet. It makes a <b>sweep code</b> — it holds no keys and cannot spend.</li>
@@ -1156,6 +1157,7 @@ function guideSheet(map) {
     <p>Follow the <b>Getting your bitcoin out</b> sheet in this kit: it sweeps the whole vault to your own wallet with any 2 key cards, offline. No longer have 3keys? Get it from github.com/defenwycke/3keys and check it against SHA256SUMS there — or use the Sparrow steps below, which need no 3keys at all.</p>
     <h3>Without 3keys — any standard wallet (Sparrow shown)</h3>
     <p>Three stages: watch the vault online, sign it offline, then send it.</p>
+    <div class="flowbar"><span class="fb">Watch online</span><span class="fa">→</span><span class="fb">Sign offline</span><span class="fa">→</span><span class="fb hl">Send online</span></div>
     <ol class="recovery">
       <li><b>Watch the vault</b> — online computer, no words.
         <span class="sub">${coin ? 'Tools → Restart In → Signet (practice coins), then ' : ''}File → New Wallet → Multi Signature → 2 of 3 → Native Segwit (P2WSH).</span>

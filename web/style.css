@@ -67,7 +67,7 @@ td, th { border-bottom: 1px solid var(--line); padding: 6px 4px; text-align: lef
 /* key cards: 7 x 4.5 in, 2 per page */
 .doc { font-size: 10.5pt; line-height: 1.45; color: #1c1917; }
 .doc h2 { font-size: 16pt; margin: 0 0 6pt; }
-.doc h3 { font-size: 12pt; margin: 12pt 0 4pt; }
+.doc h3 { font-size: 12.5pt; margin: 13pt 0 5pt; padding-left: 8pt; border-left: 4px solid #f7931a; }
 .doc .lines div { border-bottom: 1px solid #78716c; height: 0.36in; display: flex; align-items: flex-end; gap: 8px; }
 .doc .map { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 7.5pt; word-break: break-all; border: 1px solid #a8a29e; padding: 6pt; }
 @media screen { #print.preview { display: block; max-width: 760px; margin: 0 auto 40px; padding: 0 20px; } }
@@ -262,9 +262,18 @@ h2 .kchip { display: inline-block; width: auto; padding: 0 8px; font-size: 0.9em
 .mapside .mrow .when { width: 1in; }
 .mapside .mrow .lab { width: 1.3in; }
 /* Getting-your-bitcoin-out sheet: clear numbered steps. */
-.spendsheet .lead { font-size: 12pt; margin: 8pt 0; }
-.bigsteps { font-size: 12pt; line-height: 1.5; margin: 10pt 0; padding-left: 1.2em; }
-.bigsteps li { margin-bottom: 9pt; }
+.spendsheet .lead { font-size: 12pt; margin: 8pt 0 0; background: #fff6ec; border-left: 5px solid #f7931a; padding: 10pt 13pt; }
+.flowbar { display: flex; align-items: center; gap: 7pt; margin: 12pt 0 2pt; flex-wrap: wrap; }
+.flowbar .fb { border: 2px solid var(--ink); padding: 4pt 11pt; font-weight: 800; font-size: 10pt; white-space: nowrap; }
+.flowbar .fb.hl { background: #f7931a; border-color: #f7931a; }
+.flowbar .fa { color: #f7931a; font-weight: 900; font-size: 15pt; line-height: 1; }
+.bigsteps, .recovery { list-style: none; counter-reset: step; padding-left: 0; }
+.bigsteps { font-size: 11.5pt; line-height: 1.45; margin: 14pt 0 12pt; }
+.bigsteps > li, .recovery > li { counter-increment: step; position: relative; padding-left: 0.58in; }
+.bigsteps > li { margin-bottom: 13pt; }
+.bigsteps > li::before, .recovery > li::before { content: counter(step); position: absolute; left: 0; top: -0.03in; width: 0.38in; height: 0.38in; border-radius: 50%; background: #f7931a; color: var(--ink); font-weight: 800; font-size: 15pt; display: flex; align-items: center; justify-content: center; z-index: 1; }
+.bigsteps > li::after, .recovery > li::after { content: ''; position: absolute; left: calc(0.19in - 1px); top: 0.38in; bottom: -14pt; width: 2.5px; background: #f9cf9a; }
+.bigsteps > li:last-child::after, .recovery > li:last-child::after { display: none; }
 .spendsheet .tip { padding: 8pt 12pt; margin: 8pt 0; }
 .spendsheet .tip p { margin: 0; font-size: 10.5pt; }
 /* Check-your-balance sheet: one big QR and dead-simple steps. */
@@ -337,11 +346,12 @@ h2 .kchip { display: inline-block; width: auto; padding: 0 8px; font-size: 0.9em
 .placesheet .two { margin-top: 0.16in; font-size: 10pt; }
 
 /* recovery guide: scannable numbered steps instead of walls of text */
-.recovery { margin: 7pt 0 5pt; padding-left: 1.1em; font-size: 10.5pt; line-height: 1.38; }
-.recovery > li { margin-bottom: 5pt; }
+.recovery { margin: 11pt 0 7pt; font-size: 10.5pt; line-height: 1.38; }
+.recovery > li { margin-bottom: 11pt; }
 .recovery .sub { display: block; margin-top: 2.5pt; color: #44403c; font-size: 10pt; }
-.gwarn { padding: 6pt 10pt; margin: 7pt 0; font-size: 10pt; }
+.gwarn { padding: 7pt 11pt; margin: 9pt 0; font-size: 10pt; background: #fff6ec; border-color: #f7931a; }
 .gwarn b { color: var(--accent); }
+.panel.tip { background: #fff6ec; border-color: #f7931a; }
 
 /* keep whole blocks together across printed page breaks */
 @media print {
