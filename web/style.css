@@ -263,3 +263,6 @@ h2 .kchip { display: inline-block; width: auto; padding: 0 8px; font-size: 0.9em
 .journey li.done i { background: #f7931a; border-color: #f7931a; color: #1c1917; }
 .journey li.now { color: var(--ink); font-weight: 700; }
 .journey li.now i { background: var(--ink); border-color: var(--ink); color: #fff; }
+/* On a phone the printed doc sheets are shown on screen; let the map's "Where things are" rows take the full
+   width below the QR instead of overflowing the box. Placed last so it overrides the base .mapside flex rule. */
+@media screen and (max-width: 640px) { .mapqr { flex-wrap: wrap; } .mapside { flex: 1 1 100%; } }
