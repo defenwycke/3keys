@@ -168,6 +168,16 @@ const VIEWS = {
         <li><b>Nobody genuine</b> will ever ask for your words. Anyone who does is a thief — 3keys has no support desk.</li>
       </ul>
     </div>
+    <details class="panel more"><summary><b>Getting your bitcoin out — to spend or move it</b></summary>
+      <p>A vault opens once, and fully. You don't pay a shop straight from it. To spend or move your bitcoin, you <b>sweep the whole vault into your everyday wallet</b> — a hardware wallet or a wallet app — and spend from there.</p>
+      <ol>
+        <li>In your everyday wallet, copy a <b>receive address</b>.</li>
+        <li>Open the <b>online helper</b>, scan the wallet map, <b>Find deposits</b>, and paste that address. It makes a <b>sweep code</b> — it holds no keys and cannot spend.</li>
+        <li>On this page, in airplane mode, open <b>Sweep</b>, check the address, and sign with <b>any 2 key cards</b>.</li>
+        <li>Back online, broadcast it. The bitcoin arrives in your everyday wallet, and the vault is empty and retired.</li>
+      </ol>
+      <p>Only combining small deposits, or testing with a little first? Use the helper's <b>Move within this vault</b>: it moves the coins to one of your own receive cards, so the vault stays a vault.</p>
+    </details>
     <details class="panel more"><summary><b>What's in the kit</b></summary>
       <ul>
         <li><b>3 key cards.</b> Each has 12 words written by hand. Any 2 cards open the vault; 1 card alone opens nothing.</li>
@@ -445,6 +455,7 @@ const VIEWS = {
     const w = S.sw;
     if (w.step === 'load') {
       return `<h1>Sweep</h1>
+      <p><b>Sweeping empties the vault into your own wallet</b> — this is how you spend or move your bitcoin. Any 2 key cards sign it; the vault opens once, and fully.</p>
       <p>Step 2 of 3. Step 1 happened on the online helper, which gave you a sweep code (or in Sparrow or another wallet, which gave you a PSBT). Step 3 is broadcasting what this page signs.</p>
       <div class="panel">
         <label for="map">Wallet map</label>
