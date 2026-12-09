@@ -4,7 +4,7 @@ import * as V from '../src/vault.js';
 import encodeQR from 'qr';
 import { scanButton } from './scan.js';
 import { wordPad, refreshPads } from './wordpad.js';
-import { logo, wordmark } from './logo.js';
+import { wordmark } from './logo.js';
 import { qrBlock } from './qrpass.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 
@@ -141,6 +141,7 @@ const VIEWS = {
   about: () => `
     <h1>How 3keys works</h1>
     <p>3keys is a piggy bank for bitcoin, made of paper. You fill it by sending bitcoin to it. It opens with any 2 of its 3 keys. When you open it, everything comes out at once.</p>
+    <p>This is real self-custody: no company holds your coins, and no one can get them back for you if you lose the cards. The care you take with them is what keeps the money safe — that is the trade for depending on no one.</p>
     ${vaultDiagram()}
     <div class="panel">
       <h2>What you get</h2>
@@ -163,15 +164,16 @@ const VIEWS = {
     </div>
     <div class="panel">
       <h2>The steps</h2>
+      <p>The kit walks you through six steps, numbered the same on screen and on every printed page:</p>
       <ol>
-        <li><b>Make the vault.</b> The page makes the 3 keys, then prints the 3 key cards. Copy each key's 12 words onto its card by hand.</li>
-        <li><b>Print the kit:</b> map sheet and recovery guide.</li>
-        <li><b>Check your cards.</b> Scan the QR on a printed key card, then enter each card's words. The page proves each card opens this vault. Then the receive cards print.</li>
-        <li><b>Test it with a small amount.</b> Send a little to receive card #1, then move it to the next card with 2 key cards (the online helper's <b>Move within this vault</b>). That proves your cards can really spend, on the real network, before you trust the vault with savings.</li>
-        <li><b>Hide the 3 key cards</b> in 3 different locations.</li>
-        <li><b>Fill it.</b> Send bitcoin to receive card #1, tick it, and next time use #2.</li>
-        <li><b>Open it once, when you need it.</b> With any 2 key cards, sweep everything to your own wallet. The vault is then empty and retired. To save again, make a new one.</li>
+        <li><b>Cut</b> out the 3 key cards.</li>
+        <li><b>Write</b> each key's 12 words onto its card by hand. The page shows one key at a time, in its colour.</li>
+        <li><b>Check</b> the cards: scan the QR on a printed card and enter each card's words. The page proves each one opens this vault. Then the receive cards print.</li>
+        <li><b>Locations:</b> hide the 3 key cards in 3 different locations, never two together, and note where on the map sheet.</li>
+        <li><b>Receive:</b> give a receive card to whoever is paying you, then tick it off.</li>
+        <li><b>Map:</b> keep the map sheet and recovery guide with your will, away from the key cards.</li>
       </ol>
+      <p>Before you trust it with savings, <b>test it with a small amount</b>: send a little to receive card #1 and sweep it once with 2 cards (the online helper's <b>Move within this vault</b>), to prove your cards really spend on the real network. Then <b>fill it</b>, and one day <b>open it once</b> — any 2 cards sweep everything to your own wallet, and the vault is retired.</p>
     </div>
     <div class="panel">
       <h2>The rules that keep it safe</h2>
@@ -209,7 +211,7 @@ const VIEWS = {
 
   home: () => `
     <h1>A paper vault for your bitcoin</h1>
-    <p>Three key cards. Any two open the vault. Twenty receive cards to fill it. One way out: sweep everything to your own wallet.</p>
+    <p>Three key cards. Any two open the vault. Twenty receive cards to fill it. One way out by design: sweep everything to your own wallet.</p>
     <p><a href="#" data-act="goAbout"><b>New here? How 3keys works</b></a> <span class="muted">(5 minutes to read)</span></p>
     <details class="panel before">
       <summary><b>Before you start:</b> use a device that never goes online again</summary>
@@ -232,7 +234,7 @@ const VIEWS = {
     if (c.step === 'quick') return `<div class="panel">${CREATE.quick()}</div>`;
     if (!c.single) {
       // One device: make all 3 keys, print the finished key cards, then write each key's words onto its card.
-      if (c.step === 'words') return `${journey(2)}<h1>Write Key ${n} on the <span class="kchip k${n}">${KEYCOL[n - 1]}</span> card</h1><div class="panel">${CREATE.words()}</div>`;
+      if (c.step === 'words') return `${journey(2)}<h1>Write Key ${n} on the <span class="kchip k${n}">${KEYCOL[n - 1]}</span>${KEYGLOSS[n - 1] ? ` <span class="muted">(${KEYGLOSS[n - 1]})</span>` : ''} card</h1><div class="panel">${CREATE.words()}</div>`;
       const names = { dice: 'Roll the dice', pass: 'Choose its passphrase' };
       return `<h1>Make Key ${n} of 3</h1><p class="stepline">Step ${c.step === 'dice' ? 1 : 2} of 2: <b>${names[c.step]}</b></p><div class="panel">${CREATE[c.step]()}</div>`;
     }
@@ -379,10 +381,10 @@ const VIEWS = {
       <div class="row"><button class="ghost" data-act="printDoc" data-doc="receive">Receive cards #1–20 only</button></div>`
       : `<div class="row"><button data-act="printDoc" data-doc="receive">Print receive cards #1–20</button></div>`}
       <h2>Then</h2>
-      <ol>
-        <li><b>Step 4:</b> put each key card in a different location, and write the locations on the map sheet.</li>
+      <ul>
+        <li><b>Hide the cards.</b> Put each key card in a different location, write the locations on the map sheet, and never keep two together.</li>
         <li><b>Test it with a small amount</b> before you save: send a little to receive card #1. On the online helper, Find deposits and choose <b>Move within this vault</b>: it goes to the next receive card, signed here with 2 cards. Once it shows on that card, your vault works on the real network.</li>
-      </ol>` : done === 2 ? `<p class="ok">Two cards proven: enough to sweep. Check the third too: the receive cards print once all 3 pass.</p>` : ''}
+      </ul>` : done === 2 ? `<p class="ok">Two cards proven: enough to sweep. Check the third too: the receive cards print once all 3 pass.</p>` : ''}
       ${done && done < 3 && S.multi && S.made === k.map ? `<div class="panel">
         <p><b>Each card on its own device?</b> Then check only this device's card here, and the others on their own devices, each against a printed wallet map card. Once every card has passed:</p>
         <label style="font-weight:400"><input type="checkbox" id="othersok" style="width:auto"> The other key cards passed Check on their own devices, against this same wallet fingerprint</label>
@@ -428,7 +430,7 @@ const VIEWS = {
         ${scanButton('map')}
       <label for="batch">Batch</label>
       <select id="batch"><option value="">Choose the next batch…</option>${[2, 3, 4, 5, 6, 7, 8, 9, 10].map((b) => `<option value="${b}">Batch ${b}: cards #${(b - 1) * 20 + 1}–${b * 20}</option>`).join('')}</select>
-      <p class="muted">Your map sheet lists the batches already printed: print the next one, never one you already have. Use cards in number order and finish one batch before starting the next.</p>
+      <p class="muted">Your map sheet lists the batches already printed: print the next one, never one you already have. Use cards in number order and finish one batch before starting the next. Fewer, larger deposits cost less to sweep later.</p>
       ${nameField()}
       <div class="row"><button data-act="printRefill">Print</button><button class="ghost" data-act="home">Back</button></div>
       ${S.refillFirst ? `<p>Same wallet? Address #1 of this map is <span class="mono addr">${esc(group4(S.refillFirst))}</span>: it must match your receive card #1.</p>` : ''}
@@ -602,7 +604,7 @@ const CREATE = {
     ${S.c.diceOnly ? '' : '<button class="ghost" data-act="skipRolls">Skip: device randomness only</button>'}</div>`,
 
   words: () => `
-    ${S.c.single ? `<h2>Write these 12 words on the <span class="kchip k${S.c.k + 1}">${KEYCOL[S.c.k]}</span> card, Key ${S.c.k + 1}</h2>` : ''}
+    ${S.c.single ? `<h2>Write these 12 words on the <span class="kchip k${S.c.k + 1}">${KEYCOL[S.c.k]}</span>${KEYGLOSS[S.c.k] ? ` <span class="muted">(${KEYGLOSS[S.c.k]})</span>` : ''} card, Key ${S.c.k + 1}</h2>` : ''}
     ${!S.c.single ? `<p class="panel">Card ${S.c.k + 1} of 3 (${KEYCOL[S.c.k]}), wallet <b class="mono">${V.walletFingerprint(S.map)}</b> and Key ID <b class="mono">${esc(S.c.keys[S.c.k].fingerprint.toString(16).padStart(8, '0'))}</b>. Check all three before you write: a card from an earlier try looks the same but belongs to another vault.</p>` : ''}
     <p>By hand, in order, laid out as on the card. Never photograph them or type them anywhere else.</p>
     <div class="words mono nosel">${S.c.words.split(' ').map((w, i) => `<div><span>${i + 1}</span>${esc(w)}</div>`).join('')}</div>
@@ -746,6 +748,7 @@ const NO_SUPPORT = () => `<p class="nosupport"><b>3keys has no support desk, no 
 // The colour is a fill or a thick border behind black text: yellow text would not read.
 // Every coloured mark also carries the key's number, so a black-and-white print still reads.
 const KEYCOL = ['cyan', 'magenta', 'yellow'];
+const KEYGLOSS = ['light blue', 'pink', ''];
 // On screen, the same 6 steps as the printed Start here page. now: the step this screen is.
 const JOURNEY = ['Cut', 'Write', 'Check', 'Locations', 'Receive', 'Map'];
 const journey = (now) => `<ol class="journey" aria-label="Step ${now} of 6">${JOURNEY.map((t, i) => `<li class="${i + 1 < now ? 'done' : i + 1 === now ? 'now' : ''}"><i>${i + 1 < now ? '✓' : i + 1}</i>${t}</li>`).join('')}</ol>`;
@@ -756,7 +759,7 @@ function receiveSheet(map, from) {
   const fp = V.walletFingerprint(map);
   const list = V.addresses(map, S.net, from, 20);
   return `<div class="sheet">
-    ${stepHead(5, `Receive cards #${from + 1}–${from + 20}. Not secret: give one out per payment, tick it once paid.`)}
+    ${stepHead(5, `Receive cards #${from + 1}–${from + 20}. Not secret: give one out per payment, tick it once paid. Fewer, larger deposits cost less to sweep later.`)}
     <div class="rgrid">${list.map((a) => `
     <div class="card rcard">
       <div class="head"><span class="n">#${a.index + 1}</span><span class="pl">SCAN TO PAY IN</span><span class="used"><i class="tick"></i></span></div>
@@ -839,8 +842,9 @@ function startSheet(map) {
       ${step(5, 'To receive bitcoin, give out one receive card', 'Each receive card is for one payment. Tick its box once it has been paid. Receive cards are not secret.')}
       ${step(6, 'Keep the map sheet with your will, away from the key cards', `It says where everything is and how to open the vault. It can never spend.${sep ? ' Keep each wallet map card with its key card.' : ''}${hp ? ' Seal the passphrase letter away from every key card.' : ''}`)}
     </div>
+    <p class="testfirst"><b>Test it first.</b> Before you trust this vault with savings, send a small amount to receive card #1 and sweep it once with any 2 cards. Practice coins cost nothing and prove the whole kit works.</p>
     <div class="rules"><b>THE 3 RULES</b><div>
-      <p><b>Never photograph</b> the 12 words, or type them into anything online.</p>
+      <p><b>Never photograph</b> the 12 words, or type them into anything online. Only ever enter them on a device in airplane mode.</p>
       <p><b>Never keep 2 key cards together.</b> One card alone opens nothing.</p>
       <p><b>Nobody genuine will ever ask</b> for your words. Not even 3keys.</p>
     </div></div>
@@ -862,7 +866,7 @@ function keySheets({ words = null, passphrase = true, map = null } = {}) {
         <div class="head"><span>KEY ${n} · ${KEYCOL[n - 1].toUpperCase()}${S.name ? ` · ${esc(S.name)}` : ''}</span><span class="pill">${words ? 'PRACTICE · ' : ''}SECRET</span></div>
         <div class="lines">${[...Array(12).keys()].map((i) => `<div><span>${String(i + 1).padStart(2, '0')}</span>${words ? `<b>${esc(words[n - 1].split(' ')[i])}</b>` : ''}</div>`).join('')}</div>
         <div class="foot">Wallet <b>${fp ? named(fp) : '______________'}</b> · Key ID <b>${map ? ids[n - 1] : '__________'}</b> · <b>${netWord()}</b><br>
-        <b>Any 2 of 3</b> cards open the vault. ${passphrase ? 'Passphrase: <b>not written here</b>.' : '<b>No passphrase: never keep this card with another key card.</b>'} <b>Never</b> photograph these words.</div>
+        <b>Any 2 of 3</b> cards open the vault. ${passphrase ? 'Passphrase: <b>not written here</b>.' : '<b>No passphrase: never keep this card with another key card.</b>'} <b>Never</b> photograph these words or type them into a website.</div>
       </div>
       <div class="side">
         ${map ? `<div class="q">${code}</div><div class="qlab">WALLET MAP · NOT THE KEY</div><div class="qsub">The key is the 12 words. Never pay to this QR. Online device? Scan the map sheet.</div>`
@@ -935,7 +939,7 @@ function mapSheet(map) {
     <div class="abcd">
       <div><span>A</span><b>Collect any 2 key cards</b>${hp ? ' and the passphrase letter' : ''}. Any two colours work.${hp ? '' : ' This vault has <b>no passphrases</b>: the words are enough.'}</div>
       <div><span>B</span><b>Online:</b> 3keys online helper. Scan the QR above, Find deposits, enter your own wallet's address.</div>
-      <div><span>C</span><b>Airplane mode:</b> 3keys → Sweep. Enter the 2 cards' words${hp ? ' and passphrases' : ''}. It signs.</div>
+      <div><span>C</span><b>Airplane mode:</b> 3keys → Sweep. Enter one card's words${hp ? ' and passphrase' : ''}, then finish the second card on another offline device, so no device ever sees two keys. It signs.</div>
       <div><span>D</span><b>Online again:</b> send it. Check the money arrived in your own wallet.</div>
     </div>
     <div class="two">
