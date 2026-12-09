@@ -1,10 +1,10 @@
 # 3keys
 
-A free, offline, printable **2-of-3 multisig** Bitcoin vault. Fill it like a piggy bank, hide the keys like treasure, open it with any 2 of 3.
+A free, offline, printable **2-of-3 multisig** Bitcoin vault. Three paper keys, kept apart; any two open it, one found key opens nothing.
 
-> **Experimental: not yet reviewed.** Use practice coins (Testnet / Signet) only. Don't put real bitcoin in a 3keys vault yet.
+> **Release candidate (v1.0.0-rc.1).** 3keys has been through several rounds of adversarial review and an end-to-end test against Bitcoin Core, but no independent audit yet. Try it with practice coins (Testnet / Signet) first, and review the code before you trust it with real bitcoin. Independent review is welcome — open an issue.
 
-- **3 key cards**: 12 handwritten words each, plus their own passphrase. Any 2 open the vault; one found card opens nothing.
+- **3 key cards**: 12 handwritten words each, with an optional passphrase per card. Any 2 open the vault; one found card opens nothing.
 - **20 receive cards**: one address each, used once and ticked off. Print more any time from the wallet map, no keys needed.
 - **One way out**: sweep everything to your own wallet, then the vault is retired.
 - **Standard formats only** (BIP39, BIP48, P2WSH `sortedmulti`, output descriptors), so Sparrow, Electrum or Bitcoin Core can open a vault without 3keys.
@@ -13,7 +13,7 @@ How it works and why: [SPEC.md](SPEC.md).
 
 ## Use it
 
-- **Page:** https://defenwycke.github.io/3keys/ (the offline page) and https://defenwycke.github.io/3keys/3keys-online.html (the online helper for sweeps).
+- **Page:** https://defenwycke.github.io/3keys/ (the offline page) and https://defenwycke.github.io/3keys/3keys-online.html (the online helper, for checking balances and sweeps).
 - **Computer or Android:** download `3keys.html` itself (from the release, or the page's link), not "Save page": Chrome on Android saves pages in a format that does not run them. Open the saved file on a device that will never go online again (or that you wipe afterwards), turn on airplane mode.
 - **iPhone:** a saved page can't run on iPhone (the Files app only previews it). Open the address in Safari, then turn on airplane mode before you create keys. The page needs nothing more once loaded.
 - **Check the file:** compare it with `SHA256SUMS` in the **signed release** (below). The site only ever serves the latest signed release: its files are checked against my signature before they go live, so the site's `SHA256SUMS` and `SHA256SUMS.asc` are the release's own. Build it yourself and you get the same hash.
@@ -41,7 +41,7 @@ npm run build                          # dist/3keys.html and dist/3keys-online.h
 BITCOIND=/path/to/bitcoind npm test    # Bitcoin Core regtest + headless browser tests
 ```
 
-The tests check the code against a real Bitcoin Core node (descriptor checksum, addresses, sweeps signed by every key pair, broadcast and mined, fee raised by replacement), drive both pages in a headless browser under their own no-network rules, check dice-only words against an independent BIP39 implementation, and read QR codes through a fake camera.
+The tests check the code against a real Bitcoin Core node (descriptor checksum, addresses, sweeps signed by every key pair, broadcast and mined, fee raised by replacement), drive both pages in a headless browser under their own no-network rules, check dice-only words against an independent BIP39 implementation, confirm the device-randomness self-test refuses a stuck generator, and read QR codes through a fake camera.
 
 ## Licence
 

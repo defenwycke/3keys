@@ -74,7 +74,7 @@ function shell(body) {
     <a href="#" class="brand" data-act="home" aria-label="3keys home">${wordmark()} <span class="ver">v${__VERSION__}</span></a>
     ${online ? '<a href="#" data-act="goAbout" class="status on">ONLINE: turn on airplane mode</a>' : '<span class="status off">OFFLINE</span>'}
   </div>
-  <div class="strip"><span><b>Experimental, not yet reviewed:</b> practice coins only, no real bitcoin yet.</span>
+  <div class="strip"><span>${S.net === 'mainnet' ? '<b>REAL BITCOIN.</b> Release candidate: review the code yourself before trusting it with savings.' : '<b>Practice coins.</b> Release candidate — independent review welcome before 1.0.0.'}</span>
   ${NET_SCREENS.includes(S.screen) && !loaded() ? `<span class="netpick"><label for="net">Network</label><select id="net">${Object.keys(NET_LABEL).map((n) => `<option value="${n}" ${n === S.net ? 'selected' : ''}>${esc(NET_LABEL[n])}</option>`).join('')}</select></span>` : `<span>${esc(NET_LABEL[S.net])}</span>`}</div>
   ${S.err ? `<div class="panel warn"><span class="bad">${esc(S.err)}</span></div>` : ''}
   ${body}

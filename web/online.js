@@ -29,7 +29,7 @@ function render() {
   app.innerHTML = `
   ${__CHANNEL__ === 'next' ? '<div class="devbuild"><b>Development build, not a signed release.</b> For testing only, never for real bitcoin. The signed release is at defenwycke.github.io/3keys/</div>' : ''}
   <div class="bar"><a href="#" class="brand" data-act="restart" aria-label="Online helper start">${wordmark()} · ONLINE HELPER <span class="ver">v${__VERSION__}</span></a><span class="status on">NEVER TYPE KEY WORDS HERE</span></div>
-  <div class="strip"><span>${S.net === 'mainnet' ? '<b>REAL BITCOIN.</b> Experimental, not yet reviewed: do not put real bitcoin in a 3keys vault yet.' : '<b>Practice coins.</b> Experimental, not yet reviewed.'}</span></div>
+  <div class="strip"><span>${S.net === 'mainnet' ? '<b>REAL BITCOIN.</b> Release candidate: review the code yourself before trusting it with savings.' : '<b>Practice coins.</b> Release candidate — independent review welcome before 1.0.0.'}</span></div>
   <p class="muted">This page only reads the public blockchain. Scan the QR on your <b>map sheet</b> (or a wallet map card). Never hold a key card up to this device's camera: its words would be in view. Key cards are only used in the offline page.</p>
   <div class="row"><button class="${S.tab === 'balance' ? '' : 'ghost'}" data-act="tab" data-tab="balance">Check balance</button>
   <button class="${S.tab === 'prepare' ? '' : 'ghost'}" data-act="tab" data-tab="prepare">1 · Prepare sweep</button>
