@@ -347,6 +347,7 @@ const VIEWS = {
         ${S.printed ? '<button class="ghost" data-act="printDoc" data-doc="filled">Key cards with words (3)</button>' : S.keysWithMap ? '' : '<button class="ghost" data-act="printDoc" data-doc="mapcards">Wallet map cards (3)</button>'}
         <button class="ghost" data-act="printDoc" data-doc="receive" ${receiveAllowed() ? '' : 'disabled'}>Receive cards #1–20${receiveAllowed() ? '' : ': after the check'}</button>
         <button class="ghost" data-act="printDoc" data-doc="map">Map sheet</button>
+        <button class="ghost" data-act="printDoc" data-doc="balance">Check-balance sheet</button>
         <button class="ghost" data-act="printDoc" data-doc="guide">Recovery guide</button>
         ${hasPassphrases() ? `<button class="ghost" data-act="printDoc" data-doc="letter">${S.letterEarly ? 'Passphrase letter: only if you did not fill in the copies printed earlier' : 'Passphrase letter'}</button>` : ''}
         ${S.printed ? '' : S.keysWithMap ? '<button class="ghost" data-act="printDoc" data-doc="keycards">Key cards (3): spares, with the QR and empty lines</button>' : '<button class="ghost" data-act="printDoc" data-doc="blank">Blank key cards (3): spares</button>'}
@@ -420,6 +421,7 @@ const VIEWS = {
         <button class="ghost" data-act="reprint" data-doc="keycards">Key cards (3): with the QR, empty lines</button>
         <button class="ghost" data-act="reprint" data-doc="mapcards">Wallet map cards (3)</button>
         <button class="ghost" data-act="reprint" data-doc="map">Map sheet</button>
+        <button class="ghost" data-act="reprint" data-doc="balance">Check-balance sheet</button>
         <button class="ghost" data-act="reprint" data-doc="guide">Recovery guide</button>
       </div>
     </div>
@@ -935,11 +937,8 @@ function mapSheet(map) {
     ${stepHead(6, 'The map: keep it with your will, away from the key cards')}
     <h2>Map of wallet ${named(fp)}</h2>
     <p class="netw">${netWord()} · no secrets on this sheet</p>
-    <div class="mapqr"><div class="qpair">
-        <div class="q">${qr(map)}<div class="qlab">WALLET MAP · NOT FOR PAYING IN</div></div>
-        <div class="q balq">${qr(balanceLink(map), 'low')}<div class="qlab">SCAN TO CHECK BALANCE</div></div>
-      </div>
-      <div class="mapside"><p><b>Two codes, and neither can spend.</b> The <b>wallet map</b> lets a wallet like Sparrow, or the 3keys online helper, find the vault and show the balance. <b>Scan to check balance</b> opens the 3keys balance checker on your phone with this vault filled in. Never pay to either, and never hold a key card up to an online camera.</p>
+    <div class="mapqr"><div class="q">${qr(map)}<div class="qlab">WALLET MAP · NOT FOR PAYING IN</div></div>
+      <div class="mapside"><p><b>The wallet map.</b> A wallet like Sparrow, or the 3keys online helper, reads this QR to find the vault and show the balance. It can never spend. Never pay to it, and never hold a key card up to an online camera. For a quick phone check, use the Check-your-balance sheet.</p>
     <h3>Where things are</h3>
     <div class="mrows">${keyRow(1)}${keyRow(2)}${keyRow(3)}${hp ? row('Passphrase letter') : ''}${S.keysWithMap === false ? row('Wallet map cards', 'one with each key card') : ''}${row('Receive cards')}</div></div></div>
     <h3>To open the vault</h3>
@@ -957,6 +956,30 @@ function mapSheet(map) {
     <div class="mrows two">${row('Set up on', S.born?.date || '')}${row('Test spend on')}${row('Receive cards printed')}${row('Opened (swept) on')}</div>
     <div class="mrows">${row('Looked at, yearly', '')}</div>
     <p class="small">Once a year: is each card where it says above, and still readable? Write the date. If a card looks worn, run Check my cards on an offline device and copy it onto a fresh card.</p>
+    ${NO_SUPPORT()}
+  </div>`;
+}
+
+// A whole sheet for one job: see what is in the vault from a phone, no app and no words. One big QR that opens
+// the hosted balance checker with this vault filled in (the map rides in the URL fragment, never sent to a server).
+function balanceSheet(map) {
+  const fp = V.walletFingerprint(map);
+  return `<div class="sheet doc balsheet">
+    <h1>Check your balance</h1>
+    <h2>Wallet ${named(fp)}</h2>
+    <p class="netw">${netWord()} · no secrets on this sheet</p>
+    <div class="balbig">
+      <div class="q">${qr(balanceLink(map), 'low')}<div class="qlab">SCAN TO CHECK BALANCE</div></div>
+      <div class="balsteps">
+        <ol>
+          <li><b>Point your phone's camera at the code</b>, the same as scanning any QR, and tap the link that appears.</li>
+          <li>It opens the <b>3keys balance checker</b> with this vault already filled in.</li>
+          <li>Tap <b>Check balance</b>. It shows the total, and every deposit.</li>
+        </ol>
+        <p><b>This can never spend</b>, and it never asks for your words: it only reads the public blockchain. Anyone who scans it can see the balance, so keep this sheet with your other papers.</p>
+        <p class="small">It needs the 3keys website to be online. No camera, or want your own wallet such as Sparrow? Use the wallet map QR on the map sheet instead.</p>
+      </div>
+    </div>
     ${NO_SUPPORT()}
   </div>`;
 }
@@ -1006,7 +1029,7 @@ function guideSheet(map) {
 }
 
 // The kit printed after creation. Key cards are printed blank BEFORE creation (doc 'blank').
-const DOCS = { mapcards: mapCards, receive: (m) => receiveSheet(m, 0), map: mapSheet, guide: guideSheet, letter: passLetter };
+const DOCS = { mapcards: mapCards, receive: (m) => receiveSheet(m, 0), map: mapSheet, balance: balanceSheet, guide: guideSheet, letter: passLetter };
 // Where the wallet map QR is, in the vault's own papers.
 // On an online device (the online helper, Sparrow watching), never a key card: its words would be in front of an
 // online camera, or in a photo. The map sheet carries the same QR and nothing secret.
@@ -1032,7 +1055,7 @@ const EXTRA_DOCS = {
 // one defence against a device or setup code that slipped in a key that is not on your cards.
 // What "Print everything" holds, in words.
 function kitList() {
-  const l = [S.printed || !S.startPrinted ? 'the Start here page' : null, S.printed ? 'key cards with words' : S.keysWithMap ? null : 'Wallet map cards', receiveAllowed() ? 'receive cards #1–20' : null, 'map sheet', 'recovery guide', letterInKit() ? 'passphrase letter' : null].filter(Boolean).join(', ');
+  const l = [S.printed || !S.startPrinted ? 'the Start here page' : null, S.printed ? 'key cards with words' : S.keysWithMap ? null : 'Wallet map cards', receiveAllowed() ? 'receive cards #1–20' : null, 'map sheet', 'check-balance sheet', 'recovery guide', letterInKit() ? 'passphrase letter' : null].filter(Boolean).join(', ');
   return l[0].toUpperCase() + l.slice(1);
 }
 const receiveAllowed = () => !!S.printed || (!!S.map && S.checked === S.map);

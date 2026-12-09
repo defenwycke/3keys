@@ -107,11 +107,13 @@ try {
   const honestTotal = await online.textContent('h2');
   lie = true;
   await online.click('[data-act=restart]');
+  await online.click('[data-act=tab][data-tab=prepare]');
   await online.click('[data-act=find]');
   await online.waitForSelector('text=its own transactions do not back up', { timeout: 30000 });
   check('a lying server: amounts come from the transactions, fake deposits are left out and named', (await online.textContent('h2')) === honestTotal && (await online.$$eval('.pick', (c) => c.filter((x) => x.checked).length)) === 3, honestTotal);
   lie = false;
   await online.click('[data-act=restart]');
+  await online.click('[data-act=tab][data-tab=prepare]');
   await online.click('[data-act=find]');
   await online.waitForSelector('text=3 deposits', { timeout: 30000 });
   // Combine: the destination is this vault's next unused receive card (#24, after card #23).
@@ -122,6 +124,7 @@ try {
   const ccode = await online.inputValue('#code');
   check('combine sweep code pays the vault itself', ccode.includes(`;to=${combineTo};`));
   await online.click('[data-act=restart]');
+  await online.click('[data-act=tab][data-tab=prepare]');
   await online.click('[data-act=find]');
   await online.waitForSelector('text=3 deposits', { timeout: 30000 });
   await online.uncheck('.pick[data-i="1"]');

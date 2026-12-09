@@ -299,7 +299,7 @@ async function findDeposits() {
 
 const ACT = {
   tab: (el) => { S.tab = el.dataset.tab; render(); },
-  restart: () => { S.code = ''; S.found = null; S.tab = 'prepare'; S.txid = ''; S.where = ''; render(); },
+  restart: () => { S.code = ''; S.found = null; S.tab = 'balance'; S.txid = ''; S.where = ''; render(); },
   find: async () => {
     readServer();
     S.map = val('map').trim();

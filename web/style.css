@@ -223,7 +223,7 @@ a.brand { color: var(--ink); text-decoration: none; }
 .mrows { display: flex; flex-direction: column; gap: 5px; }
 .mrows.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 0.2in; }
 .mrow { display: flex; align-items: flex-end; gap: 0.1in; min-height: 0.28in; }
-.mapsheet h3 { margin: 5pt 0 2pt; }
+.mapsheet h3 { margin: 8pt 0 3pt; }
 .mrows.two .lab { width: 1.3in; }
 .mrow .fillin { flex: 1; border-bottom: 1.5px solid currentColor; min-height: 0.26in; color: #1c1917; font-size: 10pt; display: flex; align-items: flex-end; }
 .mrow.k1 .fillin, .mrow.k2 .fillin, .mrow.k3 .fillin { border-bottom: 3px solid var(--kc); }
@@ -249,16 +249,21 @@ h2 .kchip { display: inline-block; width: auto; padding: 0 8px; font-size: 0.9em
 .kcard .goes { font-size: 9pt; padding: 0.02in 0.06in; }
 .kcard .lines { column-gap: 0.12in; }
 .kcard .lines b { font-size: 10.5pt; }
-.mapqr .q { width: 2.0in; }
+.mapqr .q { width: 2.4in; }
 .mapqr { align-items: flex-start; }
 .mapside { flex: 1; min-width: 0; }
 .mapside h3 { margin-top: 6pt; }
 .mapside .kchip { width: 0.7in; }
 .mapside .mrow .when { width: 1in; }
 .mapside .mrow .lab { width: 1.3in; }
-/* Map sheet: the wallet map and the "scan to check balance" QR sit side by side in one box. */
-.qpair { display: flex; gap: 10px; flex: none; align-items: flex-start; flex-wrap: wrap; }
-.mapqr .q.balq { width: 1.5in; }
+/* Check-your-balance sheet: one big QR and dead-simple steps. */
+.balbig { display: flex; gap: 0.35in; align-items: flex-start; margin-top: 10pt; }
+.balsheet .q { width: 2.6in; flex: none; text-align: center; color: #000; }
+.balsheet .q svg { width: 100%; height: auto; }
+.balsteps { flex: 1; min-width: 0; }
+.balsteps ol { font-size: 12pt; line-height: 1.5; margin: 0 0 8pt; padding-left: 1.1em; }
+.balsteps li { margin-bottom: 7pt; }
+.balsteps p { font-size: 10.5pt; }
 /* The 6 steps of the Start here page, on screen. */
 .journey { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; margin: 6px 0 14px; list-style: none; padding: 0; }
 .journey li { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: var(--muted); text-align: center; line-height: 1.2; }
