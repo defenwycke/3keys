@@ -107,8 +107,8 @@ td, th { border-bottom: 1px solid var(--line); padding: 6px 4px; text-align: lef
 .vfoot { margin-top: 40px; border-top: 1px solid var(--line); padding-top: 10px; }
 
 /* ---------- 3keys mark and layout (design pass 08.12) ---------- */
-.logo { width: 30px; height: 9px; vertical-align: middle; margin-right: 9px; position: relative; top: -1px; }
-.plogo { width: 0.26in; height: 0.08in; vertical-align: middle; margin-right: 0.07in; position: relative; top: -0.01in; }
+.logo { width: 13px; height: 12px; vertical-align: middle; margin-right: 8px; position: relative; top: -1px; }
+.plogo { width: 0.12in; height: 0.11in; vertical-align: middle; margin-right: 0.07in; position: relative; top: -0.005in; }
 .brand { display: inline-flex; align-items: center; }
 .strip { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 14px; font-size: 13px; color: var(--muted); border-left: 4px solid var(--accent); padding: 6px 10px; margin: 10px 0 4px; background: #fff; }
 .strip b { color: var(--accent); }
@@ -128,7 +128,7 @@ button.big small { display: block; font-weight: 400; font-size: 14px; opacity: 0
 .items button { text-align: left; min-height: 40px; font-size: 15px; }
 .tab2 { font-weight: 600; padding: 8px 18px; border: 2px dashed var(--line); color: var(--muted); min-height: 44px; display: inline-flex; align-items: center; }
 .brand .ver { margin-left: 8px; }
-.card svg.plogo { display: inline-block; width: 0.26in; height: 0.08in; }
+.card svg.plogo { display: inline-block; width: 0.12in; height: 0.11in; }
 .qrpass { max-width: 340px; } .qrpass svg { display: block; width: 100%; height: auto; }
 a.brand { color: var(--ink); text-decoration: none; }
 .nosel { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
