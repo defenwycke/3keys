@@ -2,7 +2,7 @@
 
 A free, offline, printable **2-of-3 multisig** Bitcoin vault. Three paper keys, kept apart; any two open it, one found key opens nothing.
 
-> **Release candidate (v1.0.0-rc.1).** 3keys has been through several rounds of adversarial review and an end-to-end test against Bitcoin Core, but no independent audit yet. Try it with practice coins (Testnet / Signet) first, and review the code before you trust it with real bitcoin. Independent review is welcome — open an issue.
+> **Release candidate (v1.0.0-rc.1).** 3keys has been through several rounds of adversarial review and an end-to-end test against Bitcoin Core, but no independent audit yet. Try it with practice coins (Testnet / Signet) first, and review the code before you trust it with real bitcoin. I'm actively looking for review before 1.0.0 — see [Reviewing and contributing](#reviewing-and-contributing) below.
 
 - **3 key cards**: 12 handwritten words each, with an optional passphrase per card. Any 2 open the vault; one found card opens nothing.
 - **20 receive cards**: one address each, used once and ticked off. Print more any time from the wallet map, no keys needed.
@@ -18,6 +18,15 @@ How it works and why: [SPEC.md](SPEC.md).
 - **iPhone:** a saved page can't run on iPhone (the Files app only previews it). Open the address in Safari, then turn on airplane mode before you create keys. The page needs nothing more once loaded.
 - **Check the file:** compare it with `SHA256SUMS` in the **signed release** (below). The site only ever serves the latest signed release: its files are checked against my signature before they go live, so the site's `SHA256SUMS` and `SHA256SUMS.asc` are the release's own. Build it yourself and you get the same hash.
 - **Development build:** work in progress is at `/3keys/next/`, with a red banner. It is not signed: for testing only, never for real bitcoin.
+
+## Reviewing and contributing
+
+I want eyes on this before anyone trusts it with real bitcoin. The whole thing is one `3keys.html` you can read end to end, plus [SPEC.md](SPEC.md) for how and why.
+
+- **Found a bug or a safety hole?** Open an issue. Anything that could lose funds, mislead someone, or weaken a key is the most useful thing you can send.
+- **Reviewed the code and it looks sound?** Say so in an issue too — a public "I read this and here's what I checked" is worth as much as a bug report.
+- **Fixing something?** A pull request is welcome. Keep it small, and run `npm test` first (it checks against a real Bitcoin Core node).
+- No telemetry, no accounts, no support desk. Everything happens in the open here.
 
 ## Check a release
 
