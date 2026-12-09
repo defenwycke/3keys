@@ -33,8 +33,15 @@ gpg --verify dist/SHA256SUMS.asc dist/SHA256SUMS
 
 git tag -s "$TAG" -u "$KEY" -m "3keys $TAG"
 git push -q origin "$TAG"
-gh release create "$TAG" --title "3keys $TAG" --notes "Experimental: practice coins only until reviewed.
+# Release notes: use docs/release-notes-<version>.md if present, else a short default.
+NOTES_FILE="docs/release-notes-${TAG#v}.md"
+if [ -f "$NOTES_FILE" ]; then
+  NOTES_ARG=(--notes-file "$NOTES_FILE")
+else
+  NOTES_ARG=(--notes "3keys $TAG.
 
-Verify: \`gpg --verify SHA256SUMS.asc SHA256SUMS\` (key $KEY, Defenwycke), then \`sha256sum -c SHA256SUMS\`." \
+Verify: \`gpg --verify SHA256SUMS.asc SHA256SUMS\` (key $KEY, Defenwycke), then \`sha256sum -c SHA256SUMS\`.")
+fi
+gh release create "$TAG" --title "3keys $TAG" "${NOTES_ARG[@]}" \
   dist/3keys.html dist/3keys-online.html dist/SHA256SUMS dist/SHA256SUMS.asc
 echo "Released $TAG"
