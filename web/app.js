@@ -240,7 +240,11 @@ const VIEWS = {
 
   create: () => {
     const c = S.c;
-    if (c.step === 'pass' && c.pass == null) c.pass = V.newPassphrase(); // drawn only now: this screen never shows online
+    // Drawn only now: this screen never shows online. If the device's randomness fails its check, do not
+    // invent a weak passphrase — fall back to one the user types (which needs no device randomness).
+    if (c.step === 'pass' && c.pass == null) {
+      try { c.pass = V.newPassphrase(); } catch { c.passFail = true; c.own = true; }
+    }
     const n = c.k + 1;
     if (c.step === 'mode') return CREATE.mode();
     if (c.step === 'print') return CREATE.print();
@@ -599,6 +603,7 @@ const CREATE = {
   quick: () => `
     <h2>Roll a die ${MIN_ROLLS} times</h2>
     <p>Once, for the whole vault: about a minute. Your rolls are mixed with this device's randomness into all 3 keys, so a fault in this device's randomness cannot give the keys away. Nothing to remember: no passphrases. Nothing shows yet: next you print the 3 key cards, then write each key's words onto its card.</p>
+    ${rngStatus()}
     <label for="rolls">Rolls <span class="muted" id="rollcount">0 / ${MIN_ROLLS}</span></label>
     <div class="dice">${[1, 2, 3, 4, 5, 6].map((v) => `<button class="ghost" data-act="roll" data-v="${v}" aria-label="Rolled ${v}">${v}</button>`).join('')}</div>
     <div class="undo"><button class="ghost" data-act="unroll">Undo last roll</button></div>
@@ -612,14 +617,14 @@ const CREATE = {
     <p>${S.c.diceOnly
       ? 'This device adds nothing: the same rolls give the same 12 words on a COLDCARD, a SeedSigner or any computer (SHA-256 of the rolls). Use real dice, roll each one fairly, and type every result.'
       : "Type each result (1–6). Your rolls are mixed with this device's randomness: either one alone is strong enough, so a fault in one is covered by the other."}</p>
+    ${S.c.diceOnly ? '' : rngStatus()}
     <label for="rolls">Rolls <span class="muted" id="rollcount">0 / ${MIN_ROLLS}</span></label>
     <div class="dice">${[1, 2, 3, 4, 5, 6].map((v) => `<button class="ghost" data-act="roll" data-v="${v}" aria-label="Rolled ${v}">${v}</button>`).join('')}</div>
     <div class="undo"><button class="ghost" data-act="unroll">Undo last roll</button></div>
     <textarea id="rolls" class="mono nosel" inputmode="numeric" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-describedby="rollnote">${esc(S.c.draft || '')}</textarea>
     <p class="muted" id="rollnote" aria-live="polite">Tap the number you rolled, or type it. Only 1 to 6 count.</p>
     <div id="dicebars" aria-live="polite"></div>
-    <div class="row"><button data-act="useRolls" id="userolls" disabled>Use my rolls</button>
-    ${S.c.diceOnly ? '' : '<button class="ghost" data-act="skipRolls">Skip: device randomness only</button>'}</div>`,
+    <div class="row"><button data-act="useRolls" id="userolls" disabled>Use my rolls</button></div>`,
 
   words: () => `
     ${S.c.single ? `<h2>Write these 12 words on the <span class="kchip k${S.c.k + 1}">${KEYCOL[S.c.k]}</span>${KEYGLOSS[S.c.k] ? ` <span class="muted">(${KEYGLOSS[S.c.k]})</span>` : ''} card, Key ${S.c.k + 1}</h2>` : ''}
@@ -649,8 +654,10 @@ const CREATE = {
     ${S.c.single
       ? "<p>Required with this card's words. <b>Never write it on the key card.</b> Memorise it, and write it in <b>both copies</b> of the passphrase letter, which are kept away from all key cards.</p>"
       : "<p>Required with this card's words. <b>Nothing to write yet:</b> once all 3 keys are made and the key cards are printed, it is shown again with the words, to write in the passphrase letter.</p>"}
-    <div class="pass mono">${esc(S.c.pass)}</div>
-    <div class="row"><button data-act="newPass" class="ghost">Another one</button><button data-act="ownPass" class="ghost">Use my own</button></div>
+    ${S.c.passFail
+      ? `<p class="rngbad"><b>This device's randomness failed its health check</b>, so 3keys will not generate a passphrase here. Type your own below, or make the vault on another device.</p>`
+      : `<div class="pass mono">${esc(S.c.pass)}</div>
+    <div class="row"><button data-act="newPass" class="ghost">Another one</button><button data-act="ownPass" class="ghost">Use my own</button></div>`}
     ${S.c.own ? `<label for="ownpass">Your passphrase (at least 6 words or 30 characters)</label><input id="ownpass" type="text" class="secret" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
     <label style="font-weight:400"><input type="checkbox" id="showown" style="width:auto"> Show it while I type</label>
     <p class="muted">It is used <b>exactly</b> as you type it: capitals, spaces and punctuation all count. Write it in both copies of the letter exactly the same way.</p>` : ''}
@@ -659,6 +666,16 @@ const CREATE = {
 };
 
 // quick: one set of 50 rolls mixed into all 3 keys, no passphrase.
+// A short status line for the key-making screens: did this device's randomness pass its self-check?
+// Checked once per vault and kept in S.rng. A fault is not fatal here — the 50 required dice rolls alone
+// secure the keys — so it warns rather than blocks, and points to the dice-only or another-device way out.
+function rngStatus() {
+  const r = S.rng || (S.rng = V.rngHealth());
+  return r.ok
+    ? '<p class="rngok">This device\'s randomness passed its self-check.</p>'
+    : `<p class="rngbad"><b>This device's randomness looks faulty</b> (${esc(r.why)}). Your ${MIN_ROLLS} dice rolls alone still fully secure the keys. To rely on dice alone, use <b>Extra safe</b> and tick <b>Dice only</b>, or make the vault on another device.</p>`;
+}
+
 function newKeyState(k, keys, diceOnly = false, single = false, quick = false, sec = []) {
   // Nothing secret is made here: this can run online. The passphrase is made at its own step, which runs offline.
   return { k, keys, diceOnly, single, quick, sec, step: quick ? 'words' : 'dice', words: null, rolls: null, pass: quick ? '' : null, own: false };
@@ -1175,11 +1192,12 @@ const ACT = {
     S.keysWithMap = null;
     S.c = newKeyState(0, []);
     S.c.step = 'mode';
+    S.rng = V.rngHealth(); // one self-test per vault, shown on the key-making screens
     go('create');
   },
   goAbout: () => go('about'),
   goMulti: () => { S.net = val('net') || S.net; S.keysWithMap = false; S.one = null; S.mode = null; S.printed = null; S.letterEarly = false; S.passOwn = false; S.kitPrinted = false; S.restPrinted = false; S.startPrinted = false; S.born = null; go('multi'); },
-  startChain: () => { S.map = null; S.c = newKeyState(0, [], false, true); go('create'); },
+  startChain: () => { S.map = null; S.c = newKeyState(0, [], false, true); S.rng = V.rngHealth(); go('create'); },
   continueChain: async () => {
     const file = document.getElementById('setupfile').files[0];
     const text = file ? await file.text() : val('setup');
@@ -1260,7 +1278,6 @@ const ACT = {
     showKey(0);
     render();
   },
-  skipRolls: () => { S.c.words = V.newMnemonic(''); S.c.step = S.c.single ? 'words' : 'pass'; render(); },
   useRolls: () => {
     const rolls = val('rolls').replace(/[^1-6]/g, '');
     if (rolls.length < MIN_ROLLS) return;
@@ -1291,7 +1308,7 @@ const ACT = {
     S.c.step = 'pass';
     render();
   },
-  newPass: () => { S.c.pass = V.newPassphrase(); S.c.own = false; render(); },
+  newPass: () => { try { S.c.pass = V.newPassphrase(); S.c.own = false; S.c.passFail = false; } catch { S.c.passFail = true; S.c.own = true; } render(); },
   ownPass: () => { S.c.own = true; render(); },
   keepPass: () => {
     if (S.c.own) {

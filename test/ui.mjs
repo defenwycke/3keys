@@ -54,10 +54,12 @@ for (let k = 0; k < 3; k++) {
     check('dice check: 50 ones are flagged, with the face bars', await page.isVisible('text=This does not look like real dice') && (await page.$$eval('.bars > div', (d) => d.length)) === 6);
     await page.fill('#rolls', '3164252615342661235164523416253416253461524361524361');
     check('dice check: fair-looking rolls pass', await page.isVisible('text=Looks like fair dice'));
+    check('the device randomness self-check is shown and passes', await page.isVisible('.rngok'));
     await page.click('#userolls');
     check('the passphrase is chosen before any words are shown', await page.isVisible('.pass') && !(await page.$('.words')) && await page.isVisible('text=Nothing to write yet'));
   } else {
-    await page.click('[data-act=skipRolls]');
+    await page.fill('#rolls', '3164252615342661235164523416253416253461524361524361');
+    await page.click('#userolls');
   }
   await page.click('[data-act=keepPass]');
   if (k === 0) check('straight on to Key 2', await page.isVisible('text=Make Key 2 of 3'));
@@ -228,7 +230,7 @@ await page.click('[data-act=home]');
 await page.click('[data-act=startCreate]');
 await page.click('[data-act=mode][data-m=safe]');
 await page.check('#diceonly');
-check('dice only: no "device randomness only" shortcut', !(await page.isVisible('[data-act=skipRolls]')));
+check('dice only: no device-only shortcut, and the device-randomness status is hidden', !(await page.isVisible('[data-act=skipRolls]')) && !(await page.isVisible('.rngok')) && !(await page.isVisible('.rngbad')));
 const diceRolls = ['31642526153426612351645234162534162534615243615243', '66666123451234512345123451234512345123451234512345662', '12345612345612345612345612345612345612345612345612'];
 for (let k = 0; k < 3; k++) {
   await page.fill('#rolls', diceRolls[k]);

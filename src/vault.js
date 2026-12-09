@@ -48,6 +48,32 @@ export function diceOnlyMnemonic(diceRolls) {
   return entropyToMnemonic(sha256(utf8ToBytes(diceRolls)).slice(0, 16), wordlist);
 }
 
+// ---------- randomness self-test ----------
+// A sound generator never returns a block of identical bytes, and two independent draws are never
+// equal (a 32-byte collision is ~2^-256). This catches a stuck or absent device RNG. It is the gross
+// failure a self-test can see; a subtly biased generator it cannot, which is why dice are mixed in and,
+// as of this version, required for the keys. Returns a result and never throws, so the UI can show status.
+const allSame = (x) => x.every((v) => v === x[0]);
+const equalBytes = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+export function rngHealth() {
+  try {
+    const a = randomBytes(32), b = randomBytes(32);
+    if (allSame(a) || allSame(b)) return { ok: false, why: 'the device returned a block of identical bytes' };
+    if (equalBytes(a, b)) return { ok: false, why: 'two separate draws from the device were identical' };
+    return { ok: true };
+  } catch {
+    return { ok: false, why: 'this device has no secure randomness' };
+  }
+}
+
+// randomBytes, health-checked on every call: throws (fails closed) rather than hand back stuck output.
+// For material with no dice entropy behind it to rescue a bad draw — above all a generated passphrase.
+export function secureRandom(n) {
+  const a = randomBytes(n), b = randomBytes(n);
+  if (allSame(a) || equalBytes(a, b)) throw new Error("this device's randomness failed a health check");
+  return a;
+}
+
 // ---------- keys -> wallet map ----------
 
 function accountPath(net) {
@@ -596,7 +622,7 @@ export function diceCheck(rolls) {
 // 6 words because a thief who robs 2 hiding places holds 2 cards plus the wallet map, and can test passphrase
 // guesses offline; 44 bits (4 words) would be within reach of rented GPUs, 66 bits is not.
 export const PASSPHRASE_WORDS = 6;
-export function newPassphrase(machine = randomBytes(2 * PASSPHRASE_WORDS)) {
+export function newPassphrase(machine = secureRandom(2 * PASSPHRASE_WORDS)) {
   const out = [];
   for (let i = 0; i < PASSPHRASE_WORDS; i++) out.push(wordlist[((machine[2 * i] << 8) | machine[2 * i + 1]) & 2047]);
   return out.join('-');

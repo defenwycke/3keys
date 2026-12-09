@@ -35,6 +35,9 @@ textarea { min-height: 84px; }
 .words span { color: var(--muted); display: inline-block; width: 2.2em; font-size: 14px; }
 .pass { font-size: 22px; padding: 12px; border: 2px dashed var(--accent); text-align: center; margin: 12px 0; word-break: break-all; }
 .ok { color: var(--ok); font-weight: 600; } .bad { color: var(--bad); font-weight: 600; }
+.rngok { color: var(--ok); font-size: 14px; margin: 10px 0; }
+.rngok::before { content: "\2713\00a0"; font-weight: 700; }
+.rngbad { color: var(--bad); border: 2px solid var(--bad); background: #fff; padding: 12px 14px; margin: 12px 0; font-size: 15px; }
 .stepline { margin: 4px 0 0; color: var(--muted); font-size: 15px; }
 .stepline b { color: var(--ink); }
 .addr { font-size: 13px; word-break: break-all; }

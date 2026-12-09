@@ -84,6 +84,29 @@ check('dice check waits for 30 rolls before judging', V.diceCheck('111111').ok =
   check('generated passphrases are 6 words', pp.split('-').length === 6 && pp.split('-').every((w) => V.wordlist.includes(w)), pp);
 }
 
+// RNG self-test: a real CSPRNG passes; stuck or repeating output fails closed (no weak passphrase slips out).
+{
+  check('rngHealth passes on a real CSPRNG', V.rngHealth().ok === true);
+  check('secureRandom returns the requested length', V.secureRandom(12).length === 12);
+  const real = Object.getOwnPropertyDescriptor(globalThis, 'crypto');
+  const stub = (fill) => Object.defineProperty(globalThis, 'crypto', { value: { getRandomValues: (a) => { fill(a); return a; } }, configurable: true });
+  try {
+    stub((a) => a.fill(0)); // a stuck generator: every byte the same
+    check('rngHealth catches a stuck (constant) generator', V.rngHealth().ok === false);
+    let t1 = false; try { V.secureRandom(12); } catch { t1 = true; }
+    check('secureRandom refuses a stuck generator', t1);
+    let t2 = false; try { V.newPassphrase(); } catch { t2 = true; }
+    check('a generated passphrase is refused on a stuck generator (fails closed)', t2);
+    stub((a) => { for (let i = 0; i < a.length; i++) a[i] = (i + 1) & 255; }); // varied but identical each draw
+    check('rngHealth catches a generator that repeats its output', V.rngHealth().ok === false);
+    let t3 = false; try { V.secureRandom(12); } catch { t3 = true; }
+    check('secureRandom refuses a repeating generator', t3);
+  } finally {
+    if (real) Object.defineProperty(globalThis, 'crypto', real); else delete globalThis.crypto;
+  }
+  check('the real CSPRNG is restored after the stub', V.rngHealth().ok === true);
+}
+
 // Own passphrases are used exactly as typed; generated ones open however they are typed.
 {
   const w = [V.newMnemonic(''), V.newMnemonic(''), V.newMnemonic('')];
