@@ -140,7 +140,7 @@ function go(screen) {
 const VIEWS = {
   about: () => `
     <h1>How 3keys works</h1>
-    <p>3keys is a piggy bank for bitcoin, made of paper. You fill it by sending bitcoin to it. It opens with any 2 of its 3 keys. When you open it, everything comes out at once.</p>
+    <p>3keys keeps your bitcoin in a vault made of paper. You fill it by sending bitcoin to it. It opens with any 2 of its 3 keys, and when it opens, everything comes out at once.</p>
     <p>This is real self-custody: no company holds your coins, and no one can get them back for you if you lose the cards. The care you take with them is what keeps the money safe — that is the trade for depending on no one.</p>
     ${vaultDiagram()}
     <div class="panel">
