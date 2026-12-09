@@ -158,7 +158,7 @@ const VIEWS = {
         <li><b>Receive:</b> give a receive card to whoever is paying you, then tick it off.</li>
         <li><b>Keep the map sheet</b> — it says where everything is — with your will, away from the cards.</li>
       </ol>
-      <p>First <b>test with a tiny amount</b>: pay a little to receive card #1 and sweep it once with 2 cards, to prove your cards really work on the real network. Then fill the vault. One day you <b>sweep it all</b> to your own wallet, and it is done.</p>
+      <p>You do not need to move money to test it. <b>Check</b> (step 3) already proves all 3 cards open this vault. To watch a payment arrive, send a little to receive card #1 and <b>check the balance</b> — that stays private, while sweeping would publish that address's keys on-chain. To rehearse a sweep itself, use the free practice kit. One day you <b>sweep it all</b> to your own wallet, and it is done.</p>
     </div>
     <div class="panel">
       <h2>Three rules that keep it safe</h2>
@@ -880,7 +880,9 @@ function startSheet(map) {
       ${step(5, 'To receive bitcoin, give out one receive card', 'Each receive card is for one payment. Tick its box once it has been paid. Receive cards are not secret.')}
       ${step(6, 'Keep the map sheet with your will, away from the key cards', `It says where everything is and how to open the vault. It can never spend.${sep ? ' Keep each wallet map card with its key card.' : ''}${hp ? ' Seal the passphrase letter away from every key card.' : ''}`)}
     </div>
-    <p class="testfirst"><b>Test it first.</b> Before you trust this vault with savings, send a small amount to receive card #1 and sweep it once with any 2 cards. Practice coins cost nothing and prove the whole kit works.</p>
+    <p class="testfirst">${S.net === 'mainnet'
+      ? `<b>Check it before you trust it.</b> Step 3 already proved all 3 cards open this vault. To be sure money arrives, send a small amount to receive card #1 and <b>check the balance</b> — you do not need to sweep to test, and sweeping would make that address's keys public. To rehearse a sweep, use the free practice kit.`
+      : `<b>This is a practice run.</b> Make the vault, send practice coins to receive card #1 and check the balance, then sweep them out with any 2 cards. It costs nothing and walks you through the whole kit before you do it for real.`}</p>
     <p class="small"><b>Two more sheets, for later:</b> <b>Check your balance</b> — scan it with your phone to see what is in the vault — and <b>Getting your bitcoin out</b> — how to spend or move it.</p>
     <div class="rules"><b>THE 3 RULES</b><div>
       <p><b>Never photograph</b> the 12 words, or type them into anything online. Only ever enter them on a device in airplane mode.</p>
