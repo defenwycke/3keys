@@ -861,6 +861,7 @@ function startSheet(map) {
       ${step(6, 'Keep the map sheet with your will, away from the key cards', `It says where everything is and how to open the vault. It can never spend.${sep ? ' Keep each wallet map card with its key card.' : ''}${hp ? ' Seal the passphrase letter away from every key card.' : ''}`)}
     </div>
     <p class="testfirst"><b>Test it first.</b> Before you trust this vault with savings, send a small amount to receive card #1 and sweep it once with any 2 cards. Practice coins cost nothing and prove the whole kit works.</p>
+    <p class="small"><b>Two more sheets, for later:</b> <b>Check your balance</b> — scan it with your phone to see what is in the vault — and <b>Getting your bitcoin out</b> — how to spend or move it.</p>
     <div class="rules"><b>THE 3 RULES</b><div>
       <p><b>Never photograph</b> the 12 words, or type them into anything online. Only ever enter them on a device in airplane mode.</p>
       <p><b>Never keep 2 key cards together.</b> One card alone opens nothing.</p>
